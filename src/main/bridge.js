@@ -6,10 +6,31 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+// 打包后代码在 app.asar 里，PowerShell 无法执行 asar 内的文件，
+// 因此桥脚本经 asarUnpack 解到 app.asar.unpacked，这里要换回真实路径。
+function resolveBridgeRoot() {
+    const root = path.resolve(__dirname, '..', '..');
+    if (root.includes('app.asar')) {
+        return root.replace('app.asar', 'app.asar.unpacked');
+    }
+    return root;
+}
+
+const ROOT = resolveBridgeRoot();
 const BRIDGE_SCRIPT = path.join(ROOT, 'bridge', 'WiForkBridge.ps1');
 const POWERSHELL = 'powershell.exe';
 const DEFAULT_TIMEOUT_MS = 60000;
+
+// 备份与桥日志统一放到 Electron 的 userData，开发态与打包态都一致
+function resolveDataDir() {
+    try {
+        const { app } = require('electron');
+        return app.getPath('userData');
+    }
+    catch (e) {
+        return path.join(ROOT, 'backups-root');
+    }
+}
 
 let requestSeq = 0;
 
@@ -50,7 +71,9 @@ function invoke(action, payload, options) {
             '-ExecutionPolicy', 'Bypass',
             '-File', BRIDGE_SCRIPT,
             '-Action', action,
-            '-ResultFile', resultFile
+            '-ResultFile', resultFile,
+            // 备份与日志写到用户可写目录，打包后程序目录只读
+            '-DataDir', resolveDataDir()
         ];
 
         const encoded = encodePayload(payload);

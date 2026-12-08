@@ -12,6 +12,8 @@ const { spawnSync } = require('child_process');
 
 const TEST_PREFIX = '203.0.113.77';
 const TEST_CONFIG_DIR = path.join(os.tmpdir(), 'wifork-e2e');
+// 与应用 userData 保持一致
+const DATA_DIR = path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'wifork');
 
 let failures = 0;
 
@@ -28,7 +30,9 @@ function callBridge(action, payload) {
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
         '-File', path.join(ROOT, 'bridge', 'WiForkBridge.ps1'),
         '-Action', action,
-        '-ResultFile', resultFile
+        '-ResultFile', resultFile,
+        // 与应用保持一致，备份写到 userData 而不是程序目录
+        '-DataDir', DATA_DIR
     ];
 
     if (payload) {

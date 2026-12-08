@@ -37,28 +37,45 @@ WiFork 的一条规则最终变为**网络层的一条明细路由**：目标地
 
 ## 安装与运行
 
+### 直接用打包好的 exe
+
+`dist/WiFork-0.3.0-portable.exe` 是免安装单文件，双击即可运行，不需要 Node.js，不需要安装任何东西。
+
+因为是写系统路由表，exe 已声明需要管理员权限，启动时会弹 UAC，选「是」。程序不会常驻后台服务，关掉窗口即退出。
+
+### 从源码运行
+
 需要 Windows 10 及以上、Node.js 18 及以上。
 
 ```bash
-npm install
+npm install     # 自动打包 Fluent 控件并生成图标
 npm start
 ```
 
-`npm install` 会自动执行 `postinstall`，打包 Fluent 组件并生成图标模块。如果 `src/renderer/vendor/fluent.js` 或 `src/renderer/components/icons.js` 缺失，手动执行：
+### 自己打包
 
 ```bash
-npm run build:vendor   # 打包 Fluent 控件
-npm run build:icons    # 从官方图标包提取图标
+npm run dist        # 产出免安装 exe 到 dist/
+npm run dist:dir    # 只产出免压缩目录，调试打包问题时用
 ```
 
-开启与关闭分流需要管理员权限，否则界面会提示并给出提权重启按钮。
+首次打包会从镜像下载 Electron 与 NSIS 资源。打包流程会自动先跑一遍质量门禁。
+
+如果 `src/renderer/vendor/fluent.js` 或 `src/renderer/components/icons.js` 缺失，单独重建：
+
+```bash
+npm run build:vendor    # 打包 Fluent 控件
+npm run build:icons     # 从官方图标包提取图标
+```
+
+### 开发与验证命令
 
 ```
 npm run dev          开发模式，自动打开开发者工具
 npm run preflight    质量门禁：静态检查 + 结构检查
 npm run smoke        冒烟测试：验证 PowerShell 桥与规则展开
-node tools/e2e.js    后端端到端：真实增删路由，使用文档保留地址
-node tools/ui-flow.js 界面端到端：通过界面完成开启与关闭
+npm run e2e          后端端到端：真实增删路由，使用文档保留地址
+npm run ui-flow      界面端到端：通过界面完成开启与关闭
 ```
 
 ## 规则怎么写
@@ -117,7 +134,7 @@ node tools/ui-flow.js 界面端到端：通过界面完成开启与关闭
 
 - 每次开启、关闭前自动备份，可在设置页关掉
 - 备份内容为完整 IPv4 路由表快照，含前缀、接口索引、下一跳、度量
-- 存放在程序目录的 `backups/`，文件名形如 `routes-20261208-184500-start.json`
+- 存放在 `%APPDATA%\WiFork\backups`，文件名形如 `routes-20261208-184500-start.json`
 - 恢复备份只**补充**缺失条目，不删除现有路由。怀疑路由已错乱时，请先用急救重置
 
 ## 网卡识别
@@ -163,11 +180,22 @@ src/renderer/
   vendor/fluent.js   Fluent 组件打包产物（自动生成）
   vendor-entry.js    打包入口
 bridge/              PowerShell JSON 桥，真实网络操作在这里
-tools/               检查、测试、截图、打包脚本
-backups/             路由表备份（运行时生成）
-WiFork.ps1           旧版命令行工具，保留可用
-lib/RouteManager.psm1 旧版命令行工具的核心模块
+                    打包时解压到 app.asar.unpacked，否则 PowerShell 无法执行
+tools/               检查、测试、截图、打包、图标生成脚本
+build/icon.ico       应用图标（由 tools/build-icon.js 生成）
+dist/                打包输出（免安装 exe）
 ```
+
+运行时数据全部在 `%APPDATA%\WiFork`：
+
+```
+config.json          规则与设置
+state.json           当前生效的路由
+backups/             路由表备份
+logs/                应用日志与桥日志
+```
+
+打包后程序目录是只读的，所以备份与日志一律写到上面这个位置，不再写在程序目录里。
 
 ## 常见问题
 
@@ -207,7 +235,9 @@ lib/RouteManager.psm1 旧版命令行工具的核心模块
 
 ## 卸掉之后怎么恢复
 
-程序不驻留任何服务。执行一次「急救重置」或「关闭分流」，确认路由表里没有残留的明细路由，然后删除程序目录即可。备份文件在 `backups/`，需要留档先拷走。
+程序不驻留任何服务，也没有注册表项。执行一次「急救重置」或「关闭分流」，确认路由表里没有残留的明细路由，然后删除 exe 即可。
+
+如果要连配置一起清掉，删除 `%APPDATA%\WiFork` 目录。里面的 `backups/` 留档的话先拷走。
 
 ## 许可
 

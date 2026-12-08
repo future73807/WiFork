@@ -6,15 +6,24 @@
 param(
     [Parameter(Mandatory)] [string] $Action,
     [string] $Payload,
-    [string] $ResultFile
+    [string] $ResultFile,
+    [string] $DataDir
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# DataDir 由主进程传入（打包后是 %APPDATA%\WiFork）。
+# 未传时退回桥脚本所在目录，便于开发态调试。
 $script:Root = Split-Path -Parent $PSScriptRoot
-$script:BackupDir = Join-Path $script:Root 'backups'
-$script:LogFile = Join-Path $script:Root 'logs\bridge.log'
+if ([string]::IsNullOrWhiteSpace($DataDir)) {
+    $script:BackupDir = Join-Path $script:Root 'backups'
+    $script:LogFile = Join-Path $script:Root 'logs\bridge.log'
+}
+else {
+    $script:BackupDir = Join-Path $DataDir 'backups'
+    $script:LogFile = Join-Path $DataDir 'logs\bridge.log'
+}
 
 # ---------------------------------------------------------------- 输出
 

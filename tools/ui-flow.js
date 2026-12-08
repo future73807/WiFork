@@ -11,6 +11,13 @@ const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'logs', 'shots');
 const TEST_IP = '203.0.113.88';
 
+// 数据目录必须取自与生产一致的位置。测试脚本自己 spawn 桥时用这个值，
+// 否则会与 Electron 实际写入的 userData 不一致导致查不到备份。
+function dataDir() {
+    const base = process.env.APPDATA || path.join(require('os').homedir(), 'AppData', 'Roaming');
+    return path.join(base, 'wifork');
+}
+
 const ipc = require('../src/main/ipc');
 const store = require('../src/main/store');
 
@@ -35,7 +42,8 @@ function callBridge(action, payload) {
     const args = [
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
         '-File', path.join(ROOT, 'bridge', 'WiForkBridge.ps1'),
-        '-Action', action, '-ResultFile', resultFile
+        '-Action', action, '-ResultFile', resultFile,
+        '-DataDir', dataDir()
     ];
     if (payload) {
         args.push('-Payload', Buffer.from(JSON.stringify(payload), 'utf8').toString('base64'));
@@ -81,6 +89,9 @@ async function resetRules() {
 }
 
 async function main() {
+    // 先把 userData 固定成与应用一致的名字，否则 Electron 默认用 "Electron"
+    app.setPath('userData', dataDir());
+
     await app.whenReady();
     if (!fs.existsSync(OUT_DIR)) { fs.mkdirSync(OUT_DIR, { recursive: true }); }
 

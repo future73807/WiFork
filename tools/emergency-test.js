@@ -8,6 +8,8 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const TEST_A = '203.0.113.91';
 const TEST_B = '203.0.113.92';
+// 与应用 userData 保持一致
+const DATA_DIR = path.join(process.env.APPDATA || path.join(require('os').homedir(), 'AppData', 'Roaming'), 'wifork');
 
 let failures = 0;
 
@@ -21,7 +23,8 @@ function callBridge(action, payload) {
     const args = [
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
         '-File', path.join(ROOT, 'bridge', 'WiForkBridge.ps1'),
-        '-Action', action, '-ResultFile', resultFile
+        '-Action', action, '-ResultFile', resultFile,
+        '-DataDir', DATA_DIR
     ];
     if (payload) {
         args.push('-Payload', Buffer.from(JSON.stringify(payload), 'utf8').toString('base64'));

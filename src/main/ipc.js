@@ -145,7 +145,7 @@ function register(getWindow) {
 
     // 打开备份目录，若不存在则先创建
     ipcMain.handle('folder:openBackups', async () => {
-        const target = path.join(app.getAppPath(), 'backups');
+        const target = path.join(app.getPath('userData'), 'backups');
         if (!fs.existsSync(target)) {
             fs.mkdirSync(target, { recursive: true });
         }

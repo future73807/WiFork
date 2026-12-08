@@ -1,7 +1,7 @@
 {
   "name": "wifork",
-  "version": "0.2.0",
-  "description": "WiFork - 让指定 IP / 域名走指定网卡，其余走默认网卡（WinUI 3 风格 Electron 桌面程序）",
+  "version": "0.3.0",
+  "description": "WiFork - 让指定 IP / 域名走指定网卡，其余走默认网卡",
   "main": "src/main/main.js",
   "private": true,
   "author": "WiFork",
@@ -16,15 +16,57 @@
     "ui-flow": "electron tools/ui-flow.js",
     "shoot": "electron tools/shoot.js",
     "build:vendor": "node tools/build-vendor.js",
+    "build:icons": "node tools/build-icons.js",
     "postinstall": "node tools/build-vendor.js && node tools/build-icons.js",
-    "build:icons": "node tools/build-icons.js"
+    "dist": "npm run preflight && electron-builder --win portable --x64",
+    "dist:dir": "npm run preflight && electron-builder --win dir --x64"
   },
   "devDependencies": {
     "@fluentui/svg-icons": "^1.1.347",
     "electron": "^33.2.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2"
   },
   "dependencies": {
     "@fluentui/web-components": "^3.2.5"
+  },
+  "build": {
+    "appId": "com.wifork.app",
+    "productName": "WiFork",
+    "copyright": "Copyright 2026 WiFork",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "bridge/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/node_modules/**/{test,__tests__,tests,example,examples,docs,doc}/**"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "bridge/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "WiFork-${version}-portable.exe",
+      "requestedExecutionLevel": "requireAdministrator",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "WiFork-${version}-portable.exe",
+      "unpackDirName": "WiFork",
+      "requestExecutionLevel": "admin"
+    },
+    "compression": "maximum",
+    "removePackageScripts": true,
+    "publish": null
   }
 }

@@ -1,6 +1,8 @@
 node_modules/
 dist/
 out/
+build/*.ico
+build/*.png
 logs/
 .state/
 backups/
