@@ -15,7 +15,7 @@ const store = require('../src/main/store');
 const argPages = process.argv.find((item) => item.startsWith('--pages='));
 const PAGES = argPages
     ? argPages.slice('--pages='.length).split(',').map((item) => item.trim()).filter(Boolean)
-    : ['overview', 'rules', 'adapters', 'backups', 'settings'];
+    : ['home', 'rules', 'backups', 'about'];
 
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 
@@ -34,7 +34,7 @@ async function capture(name) {
     const file = path.join(OUT_DIR, `${name}.png`);
     fs.writeFileSync(file, image.toPNG());
     const size = image.getSize();
-    console.log(`SHOT  ${name}  ${size.width}x${size.height}`);
+    console.log('SHOT  ' + name + '  ' + size.width + 'x' + size.height);
     return file;
 }
 
@@ -73,13 +73,15 @@ async function main() {
     });
 
     win.webContents.on('console-message', (event, level, message) => {
-        if (level >= 2) {
-            console.log(`CONSOLE[${level}] ${message}`);
-        }
+        console.log('CONSOLE[' + level + '] ' + message);
     });
 
     win.webContents.on('did-fail-load', (event, code, desc) => {
-        console.error(`LOAD-FAIL ${code} ${desc}`);
+        console.error('LOAD-FAIL ' + code + ' ' + desc);
+    });
+
+    win.webContents.on('preload-error', (event, preloadPath, error) => {
+        console.error('PRELOAD-ERROR ' + preloadPath + ' ' + error.message);
     });
 
     await win.loadFile(path.join(ROOT, 'src', 'renderer', 'index.html'));
@@ -102,15 +104,19 @@ async function main() {
     // 额外抓取规则编辑表单
     if (PAGES.includes('rules')) {
         await selectPage('rules');
-        await win.webContents.executeJavaScript(`
+        const clicked = await win.webContents.executeJavaScript(`
             (function () {
-                const buttons = Array.prototype.slice.call(document.querySelectorAll('#rulesRoot .btn'));
+                const buttons = Array.prototype.slice.call(document.querySelectorAll('#rulesRoot fluent-button'));
                 const add = buttons.find((node) => node.textContent.includes('新增规则'));
-                if (add) { add.click(); return true; }
+                if (add) {
+                    add.click();
+                    return true;
+                }
                 return false;
             })()
         `);
-        await delay(400);
+        console.log('点击新增规则 = ' + clicked);
+        await delay(1400);
         await capture('rules-form');
     }
 

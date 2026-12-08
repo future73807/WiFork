@@ -107,7 +107,7 @@ async function main() {
     await win.loadFile(path.join(ROOT, 'src', 'renderer', 'index.html'));
 
     for (let i = 0; i < 40; i++) {
-        const ready = await js('!!document.querySelector("#overviewRoot .status-card")');
+        const ready = await js('!!document.querySelector("#homeRoot .status-card")');
         if (ready) { break; }
         await delay(250);
     }
@@ -152,16 +152,16 @@ async function main() {
     await delay(300);
     await js('window.wiforkRefresh ? window.wiforkRefresh() : true');
     await delay(1200);
-    const cardCount = await js(`document.querySelectorAll('#rulesRoot .rule-card').length`);
+    const cardCount = await js(`document.querySelectorAll('#rulesRoot .rule-row').length`);
     check('规则卡片已渲染', cardCount === 1, `${cardCount} 张`);
     await shot('ui-1-rule-added');
 
     // 3. 回到概览，点击开启
-    await js(`document.querySelector('.nav-item[data-page="overview"]').click()`);
+    await js(`document.querySelector('.nav-item[data-page="home"]').click()`);
     await delay(400);
     await js(`
         (function () {
-            const buttons = Array.prototype.slice.call(document.querySelectorAll('#overviewRoot .status-actions .btn'));
+            const buttons = Array.prototype.slice.call(document.querySelectorAll('#homeRoot .status-actions fluent-button'));
             const start = buttons.find((b) => b.textContent.includes('开启分流'));
             if (start) { start.click(); return true; }
             return false;
@@ -177,22 +177,25 @@ async function main() {
     }
     check('界面开启分流成功', active, active ? '状态为 active' : '超时');
 
-    // 4. 校验真实路由表
+    // 4. 校验真实路由表（先查表，再刷新界面，避免刷新的异步过程干扰）
     const routes = testRoutes();
     const matched = routes.find((item) => item.interfaceIndex === created.index);
     check('路由表已写入测试前缀', Boolean(matched), JSON.stringify(routes));
-    await delay(600);
+
+    // 分流开启后界面需要重新拉取状态，否则按钮仍是旧的禁用态
+    await js('window.wiforkRefresh ? window.wiforkRefresh() : true');
+    await delay(900);
     await shot('ui-2-split-active');
 
     // 5. 概览应有生效条目
-    const overviewText = await js(`document.querySelector('#overviewRoot').innerText`);
+    const overviewText = await js(`document.querySelector('#homeRoot').innerText`);
     check('概览显示已开启', overviewText.includes('分流已开启'), '');
     check('概览列出目标前缀', overviewText.includes(TEST_IP), '');
 
     // 6. 关闭
     await js(`
         (function () {
-            const buttons = Array.prototype.slice.call(document.querySelectorAll('#overviewRoot .status-actions .btn'));
+            const buttons = Array.prototype.slice.call(document.querySelectorAll('#homeRoot .status-actions fluent-button'));
             const stop = buttons.find((b) => b.textContent.includes('关闭分流'));
             if (stop) { stop.click(); return true; }
             return false;

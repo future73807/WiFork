@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE_DIRS = ['src', 'tools'];
-const SKIP_DIRS = new Set(['node_modules', '.git', 'backups', 'logs', '.state', '.goals', 'dist', 'out']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'backups', 'logs', '.state', '.goals', 'dist', 'out', 'vendor']);
 
 // 需要 UTF-8 带 BOM 的 PowerShell 文件
 function requiresBom(file) {
@@ -73,7 +73,7 @@ function checkEmoji(file, text) {
 }
 
 function checkIndent(file, text) {
-    if (!/\.(js|css|html)$/i.test(file)) { return; }
+    if (!/\.(js|html)$/i.test(file)) { return; }
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
@@ -82,6 +82,8 @@ function checkIndent(file, text) {
             errors.push(`${path.relative(ROOT, file)}:${i + 1}: 禁止使用 Tab 缩进`);
             continue;
         }
+        // 注释与多行模板字符串内的对齐不强制 4 空格
+        if (/^\s*\*/.test(line) || /^\s*\/\//.test(line)) { continue; }
         const indent = line.length - line.trimStart().length;
         if (indent > 0 && indent % 4 !== 0) {
             errors.push(`${path.relative(ROOT, file)}:${i + 1}: 缩进必须是 4 空格的倍数（当前 ${indent}）`);

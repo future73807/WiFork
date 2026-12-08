@@ -177,11 +177,55 @@ function checkRenderer() {
         fail('window.js 开启了 nodeIntegration，存在安全风险');
     }
 
-    // WinUI 风格要素存在性
-    const required = ['--accent', 'toggle-track', 'infobar', 'dialog', 'card'];
-    for (const token of required) {
+    // 界面要素检查：控件由 Fluent 提供，这里只校验布局与主题令牌
+    if (!html.includes('styles.css')) {
+        fail('index.html 未引入 styles.css');
+    }
+    const styleTokens = ['--bg-canvas', '--bg-surface', '--accent', 'card', 'rule-row', 'adapter-grid', 'toast', 'dialog'];
+    for (const token of styleTokens) {
         if (!css.includes(token)) {
-            fail(`styles.css 缺少 WinUI 样式要素：${token}`);
+            fail(`styles.css 缺少布局要素：${token}`);
+        }
+    }
+
+    // Fluent 组件必须可用：打包产物存在且被页面引用
+    const fluentEntry = path.join(ROOT, 'src/renderer/components/ui.js');
+    if (!fs.existsSync(fluentEntry)) {
+        fail('缺少 src/renderer/components/ui.js（Fluent 组件封装）');
+    }
+    else {
+        const uiText = fs.readFileSync(fluentEntry, 'utf8');
+        if (!uiText.includes("../vendor/fluent.js")) {
+            fail('ui.js 未引入打包后的 Fluent 组件');
+        }
+        // 按钮与开关使用 Fluent 组件；下拉与多行文本使用原生元素以稳定宽度
+        for (const tag of ['fluent-button', 'fluent-switch', 'fluent-text-input']) {
+            if (!uiText.includes(`'${tag}'`)) {
+                fail(`ui.js 未封装 Fluent 组件：${tag}`);
+            }
+        }
+        if (!uiText.includes('native-select') || !uiText.includes('native-textarea')) {
+            fail('ui.js 缺少原生下拉 / 多行文本的样式类');
+        }
+    }
+
+    const vendorFile = path.join(ROOT, 'src/renderer/vendor/fluent.js');
+    if (!fs.existsSync(vendorFile)) {
+        fail('缺少 src/renderer/vendor/fluent.js，请先执行 npm run build:vendor');
+    }
+    else if (fs.statSync(vendorFile).size < 100000) {
+        fail('vendor/fluent.js 体积异常，可能打包失败');
+    }
+
+    // 页面结构：四个页面
+    for (const page of ['home', 'rules', 'backups', 'about']) {
+        if (!html.includes(`id="page-${page}"`)) {
+            fail(`index.html 缺少页面容器：page-${page}`);
+        }
+    }
+    for (const fn of ['renderHome', 'renderRules', 'renderBackups', 'renderAbout']) {
+        if (!html.includes('app.js') || !fs.readFileSync(path.join(ROOT, 'src/renderer/app.js'), 'utf8').includes(fn)) {
+            fail(`app.js 未使用页面渲染函数：${fn}`);
         }
     }
 

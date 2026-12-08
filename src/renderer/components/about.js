@@ -1,9 +1,8 @@
-// settings.js - 设置页：外观、行为、版本信息、日志
-// 所有开关立刻写盘，不需要额外保存按钮
+// about.js - 信息与设置页：主题、行为、权限、日志、关于
 
-import { el, button, toggleSwitch, formatTime } from './dom.js';
+import { el, button, toggleSwitch } from './ui.js';
 
-function renderSettings(root, data, handlers, options) {
+function renderAbout(root, data, handlers, options) {
     const opts = options || {};
     root.innerHTML = '';
 
@@ -14,28 +13,31 @@ function renderSettings(root, data, handlers, options) {
     themeCard.appendChild(el('div', { class: 'card-head' }, [
         el('div', {}, [
             el('div', { class: 'card-title', text: '外观' }),
-            el('div', { class: 'card-sub', text: '默认跟随系统，切换系统主题后界面自动适配' })
+            el('div', { class: 'card-sub', text: settings.theme === 'system' ? '当前跟随系统主题' : '已手动指定主题' })
         ])
     ]));
 
-    const themeRow = el('div', { class: 'row' }, []);
-    for (const item of [{ value: 'system', label: '跟随系统' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }]) {
-        const isActive = (settings.theme || 'system') === item.value;
-        themeRow.appendChild(button(item.label, {
-            small: true,
-            accent: isActive,
-            onClick: () => handlers.onChangeSetting('theme', item.value)
-        }));
-    }
-    themeCard.appendChild(themeRow);
+    themeCard.appendChild(el('div', { class: 'row' }, [
+        button('跟随系统', {
+            appearance: (settings.theme || 'system') === 'system' ? 'accent' : 'subtle',
+            onClick: () => handlers.onSetting('theme', 'system')
+        }),
+        button('浅色', {
+            appearance: settings.theme === 'light' ? 'accent' : 'subtle',
+            onClick: () => handlers.onSetting('theme', 'light')
+        }),
+        button('深色', {
+            appearance: settings.theme === 'dark' ? 'accent' : 'subtle',
+            onClick: () => handlers.onSetting('theme', 'dark')
+        })
+    ]));
     root.appendChild(themeCard);
 
     /* ---------------- 行为 ---------------- */
     const behaviorCard = el('div', { class: 'card' });
     behaviorCard.appendChild(el('div', { class: 'card-head' }, [
         el('div', {}, [
-            el('div', { class: 'card-title', text: '行为' }),
-            el('div', { class: 'card-sub', text: '影响关闭窗口与退出时的处理方式' })
+            el('div', { class: 'card-title', text: '行为' })
         ])
     ]));
 
@@ -46,23 +48,29 @@ function renderSettings(root, data, handlers, options) {
             el('div', { text: '关闭窗口时最小化到托盘' }),
             el('div', { class: 'tiny', text: '避免误关闭导致已生效的路由残留' })
         ]),
-        toggleSwitch(settings.minimizeToTray !== false, (next) => handlers.onChangeSetting('minimizeToTray', next))
+        toggleSwitch({
+            checked: settings.minimizeToTray !== false,
+            onChange: (next) => handlers.onSetting('minimizeToTray', next)
+        })
     ]));
 
     behaviorList.appendChild(el('div', { class: 'row-between' }, [
         el('div', {}, [
             el('div', { text: '变更前自动备份路由表' }),
-            el('div', { class: 'tiny', text: '每次开启与关闭前都会把完整路由表存到 backups 目录' })
+            el('div', { class: 'tiny', text: '每次开关前把完整路由表存到 backups 目录' })
         ]),
-        toggleSwitch(settings.backupBeforeChange !== false, (next) => handlers.onChangeSetting('backupBeforeChange', next))
+        toggleSwitch({
+            checked: settings.backupBeforeChange !== false,
+            onChange: (next) => handlers.onSetting('backupBeforeChange', next)
+        })
     ]));
 
     behaviorList.appendChild(el('div', { class: 'row-between' }, [
         el('div', {}, [
             el('div', { text: '退出时清理路由' }),
-            el('div', { class: 'tiny', text: '始终生效：程序退出时删除由它添加的路由，不留孤儿条目' })
+            el('div', { class: 'tiny', text: '始终生效，不留孤儿路由' })
         ]),
-        toggleSwitch(true, () => {}, { disabled: true })
+        toggleSwitch({ checked: true, disabled: true })
     ]));
 
     behaviorCard.appendChild(behaviorList);
@@ -75,20 +83,17 @@ function renderSettings(root, data, handlers, options) {
             el('div', { class: 'card-title', text: '权限' }),
             el('div', {
                 class: 'card-sub',
-                text: data.isAdmin ? '当前已是管理员权限，可以正常开启与关闭分流' : '当前不是管理员权限，开启与关闭会被拒绝'
+                text: data.isAdmin ? '已是管理员权限，可以正常开启与关闭分流' : '不是管理员权限，开启与关闭会被拒绝'
             })
         ]),
-        data.isAdmin
-            ? el('span', { class: 'badge badge-success', text: '管理员' })
-            : el('span', { class: 'badge badge-danger', text: '非管理员' })
+        el('span', { class: `tag ${data.isAdmin ? 'tag-ok' : 'tag-bad'}`, text: data.isAdmin ? '管理员' : '非管理员' })
     ]));
 
     if (!data.isAdmin) {
-        adminCard.appendChild(el('div', { class: 'row', style: { 'margin-top': '12px' } }, [
+        adminCard.appendChild(el('div', { class: 'row', style: { 'margin-top': '10px' } }, [
             el('div', { class: 'spacer' }),
             button('以管理员身份重启', {
-                accent: true,
-                icon: 'shield',
+                appearance: 'accent',
                 onClick: () => handlers.onRelaunchAdmin()
             })
         ]));
@@ -100,37 +105,42 @@ function renderSettings(root, data, handlers, options) {
     logCard.appendChild(el('div', { class: 'card-head' }, [
         el('div', {}, [
             el('div', { class: 'card-title', text: '运行日志' }),
-            el('div', { class: 'card-sub', text: '最近 200 行，记录每次开关与备份' })
+            el('div', { class: 'card-sub', text: '最近 200 行' })
         ]),
         button('刷新', {
-            small: true,
+            appearance: 'subtle',
             icon: 'refresh',
             onClick: () => handlers.onRefreshLog()
         })
     ]));
-
-    const logBox = el('div', { class: 'log-box', id: 'logBox', text: (data.log || []).join('\n') || '暂无日志' });
-    logCard.appendChild(logBox);
+    logCard.appendChild(el('div', {
+        class: 'log-box',
+        text: (data.log && data.log.length > 0) ? data.log.join('\n') : '暂无日志'
+    }));
     root.appendChild(logCard);
 
     /* ---------------- 关于 ---------------- */
+    const versions = (data.meta && data.meta.versions) || {};
     const aboutCard = el('div', { class: 'card' });
     aboutCard.appendChild(el('div', { class: 'card-title', text: '关于' }));
-    const versions = (data.meta && data.meta.versions) || {};
-    aboutCard.appendChild(el('div', { class: 'kv', style: { 'margin-top': '12px' } }, [
-        el('dt', { text: '应用版本' }),
-        el('dd', { text: data.version || '0.1.0' }),
+    aboutCard.appendChild(el('div', { class: 'kv', style: { 'margin-top': '10px' } }, [
+        el('dt', { text: '版本' }),
+        el('dd', { text: data.version || '0.2.0' }),
+        el('dt', { text: '界面' }),
+        el('dd', { text: 'Microsoft Fluent 2 组件' }),
         el('dt', { text: 'Electron' }),
         el('dd', { text: versions.electron || '—' }),
-        el('dt', { text: 'Node' }),
-        el('dd', { text: versions.node || '—' }),
         el('dt', { text: 'Chromium' }),
         el('dd', { text: versions.chrome || '—' }),
         el('dt', { text: '平台' }),
         el('dd', { text: data.meta ? data.meta.platforms : '—' })
     ]));
-    aboutCard.appendChild(el('div', { class: 'tiny', style: { 'margin-top': '12px' }, text: 'WiFork 只在系统路由表里添加明细路由，不修改默认路由，不安装驱动，不改系统服务。' }));
+    aboutCard.appendChild(el('div', {
+        class: 'tiny',
+        style: { 'margin-top': '10px' },
+        text: 'WiFork 只在系统路由表里添加明细路由，不修改默认路由，不装驱动，不改系统服务。'
+    }));
     root.appendChild(aboutCard);
 }
 
-export { renderSettings };
+export { renderAbout };
