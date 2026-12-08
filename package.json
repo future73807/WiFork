@@ -1,0 +1,21 @@
+{
+  "name": "wifork",
+  "version": "0.1.0",
+  "description": "WiFork - 让指定 IP / 域名走指定网卡，其余走默认网卡（WinUI 3 风格 Electron 桌面程序）",
+  "main": "src/main/main.js",
+  "private": true,
+  "author": "WiFork",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "lint": "node tools/lint.js",
+    "preflight": "node tools/lint.js && node tools/preflight.js",
+    "smoke": "node tools/smoke.js",
+    "rebuild": "electron-rebuild -f -w node-pty"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  },
+  "dependencies": {}
+}

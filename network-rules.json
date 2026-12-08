@@ -1,0 +1,44 @@
+{
+  "persist": false,
+  "routeMetric": 1,
+  "verify": {
+    "tcpPort": 8080,
+    "tcpTimeoutMs": 1500
+  },
+  "watch": {
+    "intervalSeconds": 15,
+    "durationSeconds": 0
+  },
+  "rules": [
+    {
+      "name": "DEMO-生产",
+      "enabled": true,
+      "type": "ip",
+      "targets": [
+        "198.51.100.10",
+        "198.51.100.10"
+      ],
+      "note": "示例系统生产（Web 8080 + example 门户）",
+      "tcpPort": 8080
+    },
+    {
+      "name": "example-域名",
+      "enabled": false,
+      "type": "domain",
+      "targets": [
+        "www.example.com"
+      ],
+      "note": "域名按解析结果逐条加 /32，解析变化时需重新执行",
+      "tcpPort": 443
+    },
+    {
+      "name": "DEMO-整段",
+      "enabled": false,
+      "type": "cidr",
+      "targets": [
+        "198.51.100.0/24"
+      ],
+      "note": "整段放行，会覆盖同网段其他地址，慎用"
+    }
+  ]
+}
