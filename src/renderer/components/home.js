@@ -11,7 +11,7 @@ function renderStatusCard(data, handlers, options) {
     const card = el('div', { class: `card status-grid${status.active ? ' is-active' : ''}` });
 
     const main = el('div', { class: 'status-main' }, [
-        el('div', { class: 'status-orb' }, [icon(status.active ? 'shield' : 'stop', 24)]),
+        el('div', { class: 'status-orb' }, [icon(status.active ? 'shield' : 'wifi', 24, { px: 24, filled: status.active })]),
         el('div', {}, [
             el('div', { class: 'status-title', text: status.active ? '分流已开启' : '分流已关闭' }),
             el('div', {
@@ -33,9 +33,7 @@ function renderStatusCard(data, handlers, options) {
         icon: 'stop',
         disabled: busy || !status.active,
         onClick: () => handlers.onStop(stopBtn)
-    });
-
-    card.appendChild(main);
+    });    card.appendChild(main);
     card.appendChild(el('div', { class: 'status-actions' }, [startBtn, stopBtn]));
 
     return card;
@@ -108,7 +106,7 @@ function renderEmergencyCard(handlers, options) {
                 el('div', { class: 'card-sub', text: '路由异常、网络不通时使用：删除本程序添加的全部路由，再按最近一次备份还原' })
             ]),
             button('立即急救', {
-                icon: 'bolt',
+                icon: 'flash',
                 disabled: busy,
                 onClick: () => handlers.onEmergency()
             })

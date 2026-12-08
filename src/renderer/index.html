@@ -11,12 +11,7 @@
         <header class="titlebar" id="titlebar">
             <div class="titlebar-drag">
                 <div class="brand">
-                    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
-                        <line x1="3.5" y1="12" x2="20.5" y2="12" stroke="currentColor" stroke-width="1.8"></line>
-                        <circle cx="12" cy="6.4" r="1.9" fill="currentColor"></circle>
-                        <circle cx="12" cy="17.6" r="1.9" fill="currentColor"></circle>
-                    </svg>
+                    <span class="brand-icon" id="brandIcon"></span>
                     <span class="brand-text">WiFork</span>
                     <span class="brand-sub" id="brandSub">分流路由</span>
                 </div>
@@ -24,7 +19,7 @@
             <div class="titlebar-actions">
                 <span class="admin-chip" id="adminChip" hidden></span>
                 <button class="caption-btn" id="btnRestartAdmin" title="以管理员身份重启" hidden>
-                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 5.2v3.1M8 8.3l2.1-1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+                    <span class="caption-icon" data-caption="shield"></span>
                 </button>
                 <button class="caption-btn" id="btnMinimize" title="最小化">
                     <svg viewBox="0 0 16 16" aria-hidden="true"><line x1="3.5" y1="8" x2="12.5" y2="8" stroke="currentColor" stroke-width="1.2"/></svg>
@@ -41,25 +36,25 @@
         <div class="app-body">
             <nav class="nav" id="nav">
                 <button class="nav-item is-active" data-page="home">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.4 10 3.4l7 6v7.2H3V9.4Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                    <span class="nav-icon" data-icon="routing"></span>
                     <span>首页</span>
                 </button>
                 <button class="nav-item" data-page="rules">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.4h12M4 10h12M4 14.6h8" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="15.4" cy="14.6" r="1.5" fill="currentColor"/></svg>
+                    <span class="nav-icon" data-icon="branch"></span>
                     <span>规则与网卡</span>
                 </button>
                 <button class="nav-item" data-page="backups">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.4 5.6h13.2M3.4 5.6l1.2 10.2h11.2l1.2-10.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.4 9.2h5.2" stroke="currentColor" stroke-width="1.5"/></svg>
+                    <span class="nav-icon" data-icon="save"></span>
                     <span>路由备份</span>
                 </button>
                 <button class="nav-item" data-page="about">
-                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5M10 6.2v0" stroke="currentColor" stroke-width="1.6"/></svg>
+                    <span class="nav-icon" data-icon="settings"></span>
                     <span>信息与设置</span>
                 </button>
                 <div class="nav-spacer"></div>
                 <div class="nav-footer">
                     <button class="nav-item nav-emergency" id="btnEmergency">
-                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.4 2.6 4.6 11.4h4.2l-1 6 7.4-8.8h-4.2l.4-6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                        <span class="nav-icon" data-icon="flash"></span>
                         <span>急救重置</span>
                     </button>
                 </div>

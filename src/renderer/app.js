@@ -1,6 +1,6 @@
 // app.js - 渲染进程主逻辑：页面切换、数据加载、动作编排
 
-import { el, toast, confirmDialog, initDialog, applyFluentTheme } from './components/ui.js';
+import { el, toast, confirmDialog, initDialog, applyFluentTheme, icon } from './components/ui.js';
 import { renderHome } from './components/home.js';
 import { renderRules } from './components/rules.js';
 import { renderBackups } from './components/backups.js';
@@ -491,6 +491,29 @@ function initTitlebar() {
     document.getElementById('btnRestartAdmin').addEventListener('click', () => aboutHandlers.onRelaunchAdmin());
 }
 
+/* ---------------------------------------------------------------- 图标注入 */
+
+// 导航与标题栏的图标统一由官方 Fluent 图标填充
+function injectChromeIcons() {
+    const brand = document.getElementById('brandIcon');
+    if (brand) {
+        brand.innerHTML = '';
+        brand.appendChild(icon('routing', 20, { px: 20 }));
+    }
+
+    for (const holder of document.querySelectorAll('[data-icon]')) {
+        const name = holder.dataset.icon;
+        holder.innerHTML = '';
+        holder.appendChild(icon(name, 20, { px: 18 }));
+    }
+
+    for (const holder of document.querySelectorAll('[data-caption]')) {
+        const name = holder.dataset.caption;
+        holder.innerHTML = '';
+        holder.appendChild(icon(name, 20, { px: 15 }));
+    }
+}
+
 /* ---------------------------------------------------------------- 启动 */
 
 async function bootstrap() {
@@ -547,6 +570,7 @@ async function bootstrap() {
 initDialog();
 initNav();
 initTitlebar();
+injectChromeIcons();
 
 // 首屏就要有正确配色，不能等数据回来
 applyFluentTheme('system');

@@ -149,10 +149,18 @@ body {
     gap: 8px;
 }
 
-.brand-mark {
+.brand-icon {
     width: 20px;
     height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: var(--accent);
+}
+
+.brand-icon svg {
+    width: 20px;
+    height: 20px;
 }
 
 .brand-text {
@@ -203,6 +211,19 @@ body {
 .caption-btn svg {
     width: 16px;
     height: 16px;
+}
+
+.caption-icon {
+    width: 15px;
+    height: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.caption-icon svg {
+    width: 15px;
+    height: 15px;
 }
 
 .caption-btn:hover {
@@ -273,6 +294,21 @@ body {
     color: var(--text-secondary);
 }
 
+.nav-icon {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+}
+
+.nav-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
 .nav-item:hover {
     background: rgba(0, 0, 0, 0.04);
 }
@@ -292,6 +328,10 @@ body {
     height: 16px;
     border-radius: 2px;
     background: var(--accent);
+}
+
+.nav-item.is-active .nav-icon {
+    color: var(--accent);
 }
 
 .nav-item.is-active svg {

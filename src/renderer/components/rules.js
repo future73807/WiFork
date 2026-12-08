@@ -126,12 +126,12 @@ function renderRuleRow(rule, adapters, handlers, options) {
     // 操作
     row.appendChild(el('div', { class: 'rule-tools' }, [
         button('编辑', {
-            appearance: 'subtle',
+            appearance: 'outline',
             disabled: busy,
             onClick: () => handlers.onEdit(rule)
         }),
         button('删除', {
-            appearance: 'subtle',
+            appearance: 'outline',
             disabled: busy,
             onClick: () => handlers.onDelete(rule)
         })
@@ -357,10 +357,9 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
     card.appendChild(tags);
 
     if (handler_use_available(adapter, handlers)) {
-        card.appendChild(el('div', { class: 'row' }, [
-            el('div', { class: 'spacer' }),
+        card.appendChild(el('div', { class: 'row', style: { 'margin-top': '2px' } }, [
             button('用它新建规则', {
-                appearance: 'subtle',
+                appearance: 'outline',
                 onClick: () => handlers.onUse(adapter)
             })
         ]));
@@ -385,7 +384,7 @@ function renderRules(root, data, handlers, options) {
     // 顶部工具栏
     root.appendChild(el('div', { class: 'row', style: { 'margin-bottom': '12px' } }, [
         accentButton('新增规则', {
-            icon: 'plus',
+            icon: 'add',
             disabled: opts.busy === true,
             onClick: () => handlers.onCreate()
         }),
@@ -403,7 +402,7 @@ function renderRules(root, data, handlers, options) {
         root.appendChild(emptyState(
             '还没有规则',
             '点「新增规则」，填要访问的地址，再选它应该走哪张网卡。其余流量不受影响。',
-            'bolt'
+            'flash'
         ));
     }
     else {

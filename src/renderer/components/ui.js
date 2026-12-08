@@ -2,6 +2,7 @@
 // 页面模块只调用这里的函数，不直接拼 Fluent 标签，便于统一调整
 
 import '../vendor/fluent.js';
+import ICONS from './icons.js';
 
 // 组件依赖 CSS 设计令牌，必须在渲染前注入主题，否则控件没有配色
 function applyFluentTheme(theme) {
@@ -115,43 +116,36 @@ function fluent(tag, props, children) {
 
 /* ---------------------------------------------------------------- 图标 */
 
-const ICON_PATHS = {
-    shield: 'M12 3.4 5 6.2v5.2c0 3.5 2.9 6.6 7 8.8 4.1-2.2 7-5.3 7-8.8V6.2L12 3.4Z',
-    check: 'M4.5 10.2 7.6 13.3 15.5 5.4',
-    cross: 'M5 5l10 10M15 5L5 15',
-    alert: 'M12 4.2 4.2 19.8h15.6L12 4.2ZM12 14.4v3M12 9.6v2.4',
-    info: 'M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8ZM12 10.8V16M12 7.4v.4',
-    stop: 'M6.4 6.4h11.2v11.2H6.4V6.4Z',
-    ethernet: 'M3.2 7.2h17.6v7.2H3.2V7.2ZM7 14.4v3.2M13 14.4v3.2M17 14.4v3.2',
-    wifi: 'M4 8.6a11 11 0 0 1 16 0M6.6 12.2a7.4 7.4 0 0 1 10.8 0M9.2 15.6a3.8 3.8 0 0 1 5.6 0M12 19.2v.2',
-    virtual: 'M4.2 5.4h15.6v9.4H4.2V5.4ZM9.4 15.2v3.2M14.6 15.2v3.2M12 18.4v.2',
-    bluetooth: 'M10 3.6 6.4 7.2l4.6 3.4-4 4.2 4 3.6',
-    bolt: 'M11.4 2.6 4.6 11.4h4.2l-1 6 7.4-8.8h-4.2l.4-6Z',
-    folder: 'M3.2 6.4h6l2 2.4h9.6v9.6H3.2V6.4Z',
-    refresh: 'M19.4 12a7.4 7.4 0 1 1-7.4-7.4 7.4 7.4 0 0 1 3.4 1.2M19.4 4.6v4.2h-4.2',
-    plus: 'M12 5v14M5 12h14',
-    trash: 'M5 7h14M7.4 7l.9 11h7.4l.9-11M10 4.6h4',
-    save: 'M4.6 5.4h14.8v13.2H4.6V5.4ZM8.4 12.4h7.2M8.4 15.4h4.4',
-    backup: 'M4 8.4h16v8H4V8.4ZM4 8.4C4 6 6 4.4 8.4 4.4h7.2c2.4 0 4.4 1.6 4.4 4M10 12.4v.2',
-    restore: 'M5 12a7 7 0 1 0 14 0 7 7 0 0 0-14 0M5 12l-2-2.6M5 12l-2 2.6',
-    play: 'M8 4.6 18 12 8 19.4V4.6Z',
-    edit: 'M4.6 19.4h3.2L18.4 8.8l-3.2-3.2L4.6 16.2v3.2Z'
-};
+// 图标取自微软官方 Fluent System Icons，filled 用于强调，regular 用于常规
+// filled 属性可切换填充变体，size 取 20 或 24
+function icon(name, size, options) {
+    const opts = options || {};
+    const entry = ICONS[name];
+    const dimension = size === 24 ? 24 : 20;
 
-function icon(name, size) {
-    const path = ICON_PATHS[name] || ICON_PATHS.info;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('viewBox', `0 0 ${dimension} ${dimension}`);
     svg.setAttribute('aria-hidden', 'true');
-    if (size) { svg.style.width = `${size}px`; svg.style.height = `${size}px`; }
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', path);
-    p.setAttribute('fill', 'none');
-    p.setAttribute('stroke', 'currentColor');
-    p.setAttribute('stroke-width', '1.7');
-    p.setAttribute('stroke-linecap', 'round');
-    p.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(p);
+    svg.style.width = `${opts.px || dimension}px`;
+    svg.style.height = `${opts.px || dimension}px`;
+    svg.style.flexShrink = '0';
+
+    if (!entry) {
+        // 未收录的图标退化为一个空心圆，便于发现遗漏
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', String(dimension / 2));
+        circle.setAttribute('cy', String(dimension / 2));
+        circle.setAttribute('r', String(dimension / 2 - 2));
+        circle.setAttribute('fill', 'none');
+        circle.setAttribute('stroke', 'currentColor');
+        circle.setAttribute('stroke-width', '1.5');
+        svg.appendChild(circle);
+        return svg;
+    }
+
+    const variant = opts.filled ? 'filled' : 'regular';
+    const inner = entry[`${variant}${dimension}`] || entry[`regular${dimension}`] || '';
+    svg.innerHTML = inner;
     return svg;
 }
 
@@ -261,9 +255,9 @@ function toggleSwitch(options) {
 
 const TOAST_ICON = {
     info: 'info',
-    success: 'check',
-    warning: 'alert',
-    error: 'cross'
+    success: 'checkmark',
+    warning: 'warning',
+    error: 'dismiss'
 };
 
 function toast(severity, title, text, options) {
@@ -281,7 +275,7 @@ function toast(severity, title, text, options) {
             class: 'toast-close',
             title: '关闭',
             onclick: () => removeToast(node)
-        }, [icon('cross', 12)])
+        }, [icon('dismiss', 12)])
     ]);
 
     stack.appendChild(node);
@@ -400,12 +394,14 @@ function relativeTime(value) {
 }
 
 function adapterIconName(adapter) {
-    if (!adapter) { return 'virtual'; }
+    if (!adapter) { return 'network'; }
     switch (adapter.kind) {
-        case 'wired': return 'ethernet';
+        case 'wired': return 'plug';
         case 'wireless': return 'wifi';
         case 'bluetooth': return 'bluetooth';
-        default: return 'virtual';
+        case 'virtual': return 'network';
+        case 'tunnel': return 'globe';
+        default: return 'network';
     }
 }
 

@@ -217,6 +217,25 @@ function checkRenderer() {
         fail('vendor/fluent.js 体积异常，可能打包失败');
     }
 
+    // 图标：必须是官方 Fluent System Icons 生成的模块
+    const iconFile = path.join(ROOT, 'src/renderer/components/icons.js');
+    if (!fs.existsSync(iconFile)) {
+        fail('缺少 src/renderer/components/icons.js，请先执行 npm run build:icons');
+    }
+    else {
+        const iconText = fs.readFileSync(iconFile, 'utf8');
+        if (!iconText.includes('Fluent System Icons')) {
+            fail('icons.js 不是由 tools/build-icons.js 生成');
+        }
+        // 页面实际用到的图标都要在模块里
+        const requiredIcons = ['shield', 'wifi', 'plug', 'network', 'flash', 'save', 'dismiss', 'checkmark', 'warning', 'info', 'play', 'stop', 'add', 'delete', 'edit', 'folder', 'refresh', 'settings', 'routing', 'branch', 'globe', 'bluetooth'];
+        for (const name of requiredIcons) {
+            if (!iconText.includes(`${name}: {`)) {
+                fail(`icons.js 缺少图标：${name}`);
+            }
+        }
+    }
+
     // 页面结构：四个页面
     for (const page of ['home', 'rules', 'backups', 'about']) {
         if (!html.includes(`id="page-${page}"`)) {

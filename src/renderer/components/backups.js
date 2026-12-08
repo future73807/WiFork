@@ -16,12 +16,12 @@ function renderBackups(root, data, handlers, options) {
 
     root.appendChild(el('div', { class: 'row', style: { 'margin-bottom': '12px' } }, [
         accentButton('立即备份', {
-            icon: 'backup',
+            icon: 'save',
             disabled: opts.busy === true,
             onClick: () => handlers.onCreate()
         }),
         button('打开备份目录', {
-            appearance: 'subtle',
+            appearance: 'outline',
             icon: 'folder',
             disabled: opts.busy === true,
             onClick: () => handlers.onOpenFolder()
@@ -34,7 +34,7 @@ function renderBackups(root, data, handlers, options) {
         root.appendChild(emptyState(
             '还没有备份',
             '每次开启与关闭分流前都会自动备份完整路由表，也可以点「立即备份」手动创建。',
-            'backup'
+            'save'
         ));
         return;
     }
@@ -46,7 +46,7 @@ function renderBackups(root, data, handlers, options) {
         el('td', { text: formatTime(item.createdAt) }),
         el('td', { class: 'col-actions' }, [
             button('恢复', {
-                appearance: 'subtle',
+                appearance: 'outline',
                 disabled: opts.busy === true,
                 onClick: () => handlers.onRestore(item)
             })

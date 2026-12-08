@@ -34,10 +34,11 @@ npm install
 npm start
 ```
 
-`npm install` 会自动执行 `postinstall`，把 Fluent 组件打包到 `src/renderer/vendor/fluent.js`。如果这个文件缺失或更新了依赖，手动执行：
+`npm install` 会自动执行 `postinstall`，打包 Fluent 组件并生成图标模块。如果 `src/renderer/vendor/fluent.js` 或 `src/renderer/components/icons.js` 缺失，手动执行：
 
 ```bash
-npm run build:vendor
+npm run build:vendor   # 打包 Fluent 控件
+npm run build:icons    # 从官方图标包提取图标
 ```
 
 开启与关闭分流需要管理员权限，否则界面会提示并给出提权重启按钮。
@@ -123,9 +124,12 @@ WiFork 列出本机全部网卡并按类型分类：
 | 层 | 实现 |
 |---|---|
 | 界面 | Electron + Fluent UI Web Components（官方包，非手写模仿） |
+| 图标 | Fluent System Icons（微软官方图标包，与 Windows 11 同一套） |
 | 控件 | `fluent-button`、`fluent-switch`、`fluent-text-input` 等官方组件，配色由 `setTheme` 注入 Fluent 2 设计令牌 |
 | 主进程 | 窗口、托盘、IPC、配置与备份调度 |
 | 网络操作 | PowerShell 桥，全部结果以 JSON 回传 |
+
+图标不是手绘的 SVG。`tools/build-icons.js` 从 `@fluentui/svg-icons`（两万余个官方图标）中按需提取，生成本地模块，只有用到的二十来个会被打包。
 
 下拉框与多行文本框使用原生元素并套用 Fluent 外观，因为官方组件在窄容器里宽度不稳定。
 

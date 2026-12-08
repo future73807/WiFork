@@ -19,15 +19,15 @@ function renderAbout(root, data, handlers, options) {
 
     themeCard.appendChild(el('div', { class: 'row' }, [
         button('跟随系统', {
-            appearance: (settings.theme || 'system') === 'system' ? 'accent' : 'subtle',
+            appearance: (settings.theme || 'system') === 'system' ? 'primary' : 'outline',
             onClick: () => handlers.onSetting('theme', 'system')
         }),
         button('浅色', {
-            appearance: settings.theme === 'light' ? 'accent' : 'subtle',
+            appearance: settings.theme === 'light' ? 'primary' : 'outline',
             onClick: () => handlers.onSetting('theme', 'light')
         }),
         button('深色', {
-            appearance: settings.theme === 'dark' ? 'accent' : 'subtle',
+            appearance: settings.theme === 'dark' ? 'primary' : 'outline',
             onClick: () => handlers.onSetting('theme', 'dark')
         })
     ]));
@@ -108,7 +108,7 @@ function renderAbout(root, data, handlers, options) {
             el('div', { class: 'card-sub', text: '最近 200 行' })
         ]),
         button('刷新', {
-            appearance: 'subtle',
+            appearance: 'outline',
             icon: 'refresh',
             onClick: () => handlers.onRefreshLog()
         })
