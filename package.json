@@ -12,7 +12,9 @@
     "lint": "node tools/lint.js",
     "preflight": "node tools/lint.js && node tools/preflight.js",
     "smoke": "node tools/smoke.js",
-    "rebuild": "electron-rebuild -f -w node-pty"
+    "e2e": "node tools/e2e.js",
+    "ui-flow": "electron tools/ui-flow.js",
+    "shoot": "electron tools/shoot.js"
   },
   "devDependencies": {
     "electron": "^33.2.0"
