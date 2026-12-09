@@ -4,7 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, nativeImage } = require('electron');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'src', 'assets');
@@ -32,19 +32,37 @@ function buildSvg(inner, glyph) {
 </svg>`;
 }
 
-// 托盘图标：托盘位只有 16-20px，官方 arrow_routing 的笔画到这个小尺寸只剩半点像素，
-// 无论怎么渲染都会糊。这里用同一语义（两端点 + 折线）单独画一个笔画粗、节点大的简化字形，
-// 再以大倍数渲染后降采样，保证小尺寸下边缘干净。
-function buildTrayGlyph(canvas, glyph) {
-    // 16 单位坐标系：两个端点半径 2.4，连线笔画 1.8
-    // 端点明显比连线粗，小尺寸下才看得出是"两个节点 + 一条通路"而不是一根胶囊
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}" viewBox="0 0 16 16">
-    <g fill="${glyph}" stroke="${glyph}" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="4" cy="12" r="2.4" stroke="none"/>
-        <circle cx="12" cy="4" r="2.4" stroke="none"/>
-        <path d="M5.2 10.8 10.8 5.2" fill="none" stroke-width="1.8"/>
-    </g>
+// 托盘图标：与程序图标同一枚官方箭头，只是不带白底。
+// 用官方 20px 字形（专为小尺寸设计），并在降采样后做边缘硬化：
+// 16px 时抗锯齿会把笔画摊成 80 个半透明像素、只剩 7 个实心像素，看起来就是糊的；
+// 阈值化后实心像素升到 50+、半透明归零，边缘才干净
+function buildTrayGlyph(inner, canvas, glyph) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}" viewBox="0 0 20 20">
+    <g fill="${glyph}" color="${glyph}">${inner}</g>
 </svg>`;
+}
+
+// 半透明边缘按 50% 判决，消除缩小时产生的灰晕
+function hardenAlpha(image) {
+    const size = image.getSize();
+    const src = image.toBitmap();
+    const out = Buffer.from(src);
+
+    for (let i = 0; i < out.length; i += 4) {
+        const alpha = src[i + 3];
+        if (alpha === 0 || alpha === 255) { continue; }
+        if (alpha >= 128) {
+            out[i] = src[i];
+            out[i + 1] = src[i + 1];
+            out[i + 2] = src[i + 2];
+            out[i + 3] = 255;
+        }
+        else {
+            out[i + 3] = 0;
+        }
+    }
+
+    return nativeImage.createFromBitmap(out, { width: size.width, height: size.height });
 }
 
 // 把若干 PNG 按 ICO 格式拼接：目录项 + 数据
@@ -83,7 +101,11 @@ async function main() {
         fs.mkdirSync(OUT_DIR, { recursive: true });
     }
 
-    const inner = readFluentIcon('arrow_routing_24_filled');
+    // 程序图标用 24 字形（画布 256，viewBox 24）
+    const inner24 = readFluentIcon('arrow_routing_24_filled');
+    // 托盘用官方 20 字形：24 字形缩到 16-20px 笔画不足一像素，必发糊，
+    // 微软为 20 尺寸单独画过一套笔画比例，直接用才能清晰
+    const inner20 = readFluentIcon('arrow_routing_20_filled');
 
     // 两版图标：默认（黑，与可执行文件图标相同）与分流开启（绿）
     // 窗口图标、托盘图标都从这里取，保证任务栏、托盘、程序本体是同一套图形
@@ -110,7 +132,7 @@ async function main() {
     });
 
     for (const variant of VARIANTS) {
-        const svg = buildSvg(inner, variant.glyph);
+        const svg = buildSvg(inner24, variant.glyph);
         const svgPath = path.join(os.tmpdir(), 'wifork-icon.svg');
         fs.writeFileSync(svgPath, svg, 'utf8');
 
@@ -130,10 +152,11 @@ async function main() {
         fs.writeFileSync(path.join(OUT_DIR, variant.file), ico);
         console.log(`图标已生成：src/assets/${variant.file}（${SIZES.join('/')}，${Math.round(ico.length / 1024)} KB）`);
 
-        // 托盘位图：用专门绘制的粗笔画字形，4 倍画布渲染后降采样，16px 才能锐利
+        // 托盘位图：把官方 20px 字形直接铺满 128 画布，再精确降采样到各尺寸。
+        // 不做额外缩放是因为程序图标里该字形也是铺满的，这样两者视觉大小一致
         const traySvgPath = path.join(os.tmpdir(), 'wifork-tray-icon.svg');
-        const trayCanvas = 256;
-        fs.writeFileSync(traySvgPath, buildTrayGlyph(trayCanvas, variant.glyph), 'utf8');
+        const trayCanvas = 128;
+        fs.writeFileSync(traySvgPath, buildTrayGlyph(inner20, trayCanvas, variant.glyph), 'utf8');
 
         const trayWin = new BrowserWindow({
             width: trayCanvas,
@@ -156,7 +179,8 @@ async function main() {
         });
 
         for (const item of TRAY_SIZES) {
-            const final = trayBase.resize({ width: item.size, height: item.size, quality: 'best' });
+            const scaled = trayBase.resize({ width: item.size, height: item.size, quality: 'best' });
+            const final = hardenAlpha(scaled);
             fs.writeFileSync(path.join(OUT_DIR, `${variant.trayPrefix}-${item.size}.png`), final.toPNG());
         }
 

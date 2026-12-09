@@ -262,11 +262,17 @@ function closeOpenSelect() {
     openSelect = null;
 }
 
-// 页面重绘会整体替换容器，之前挂到 body 上的浮层需要一并回收
+// 页面重绘会整体替换容器，之前挂到 body 上的浮层需要一并回收。
+// 注意：表单是先在游离节点上构建、最后才插入文档的，
+// 这类"尚未挂载"的下拉不能算作已废弃，否则创建下一个下拉时会把上一个的浮层删掉
 function pruneSelects() {
     for (let index = selectRegistry.length - 1; index >= 0; index--) {
         const entry = selectRegistry[index];
-        if (entry.root.isConnected) { continue; }
+        if (entry.root.isConnected) {
+            entry.attached = true;
+            continue;
+        }
+        if (!entry.attached) { continue; }
         entry.close();
         entry.popup.remove();
         selectRegistry.splice(index, 1);
@@ -320,7 +326,6 @@ function select(options) {
 
     // 浮层挂在 body 上：卡片与容器的层级上下文会压住它，也会被 overflow 裁掉
     document.body.appendChild(popup);
-    pruneSelects();
 
     const syncLabel = () => {
         const found = items.find((item) => item.value === current);
@@ -406,13 +411,16 @@ function select(options) {
 
     syncLabel();
 
-    selectRegistry.push({ root, popup, close: () => controller.close() });
+    selectRegistry.push({ root, popup, attached: root.isConnected, close: () => controller.close() });
 
     // 与其它控件保持一致：外部读 node.value 就能拿到当前值
     Object.defineProperty(root, 'value', {
         get: () => current,
         set: (next) => setValue(next, false)
     });
+
+    // 挂载后再清理一次，回收上一次页面重绘留下的浮层
+    setTimeout(pruneSelects, 0);
 
     return root;
 }
