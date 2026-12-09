@@ -694,6 +694,22 @@ fluent-button .btn-content svg {
     height: 16px;
 }
 
+/* 处理中的图标持续转圈，表明动作还在进行 */
+fluent-button .is-spinning {
+    animation: btn-spin 900ms linear infinite;
+}
+
+@keyframes btn-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 处理中的按钮不该被当成可点 */
+fluent-button.is-loading {
+    opacity: 0.9;
+}
+
 /* 工具条里的按钮组：宽度按内容，不拉伸 */
 .row fluent-button,
 .rule-toolbar fluent-button,
@@ -867,7 +883,8 @@ fluent-textarea {
 
 .rule-row {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(150px, 190px) auto;
+    /* 目标 / 网卡 / 操作（按钮 + 开关）三栏，开关在最右 */
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 190px) auto;
     gap: 16px;
     align-items: center;
     background: var(--layer);
@@ -875,12 +892,6 @@ fluent-textarea {
     border-radius: var(--radius-card);
     padding: 12px 16px 12px 18px;
     box-shadow: var(--shadow-card);
-}
-
-/* 开关与右侧操作区之间留出明显空隙 */
-.rule-row > fluent-switch {
-    flex: 0 0 auto;
-    margin-right: 6px;
 }
 
 .rule-tools {
@@ -891,12 +902,16 @@ fluent-textarea {
     margin-left: 10px;
 }
 
-.rule-row.is-off {
-    opacity: 0.6;
+/* 开关与按钮之间留出空隙 */
+.rule-switch {
+    display: flex;
+    align-items: center;
+    margin-left: 10px;
+    flex: 0 0 auto;
 }
 
-.rule-row fluent-switch {
-    flex: 0 0 auto;
+.rule-row.is-off {
+    opacity: 0.6;
 }
 
 .rule-name-line {
@@ -963,12 +978,6 @@ fluent-textarea {
 .rule-adapter-detail {
     color: var(--text-tertiary);
     font-variant-numeric: tabular-nums;
-}
-
-.rule-tools {
-    display: flex;
-    gap: 6px;
-    align-items: center;
 }
 
 /* ---------------------------------------------------------------- 表单 */

@@ -13,6 +13,7 @@ const api = window.wifork;
 const state = {
     page: 'home',
     busy: false,
+    pending: null,
     loading: false,
     adapters: [],
     rules: [],
@@ -111,7 +112,7 @@ function rerender() {
         renderHome(pageRoots.home, {
             status: state.status,
             adapters: state.adapters
-        }, homeHandlers, { busy: state.busy });
+        }, homeHandlers, { busy: state.busy, pending: state.pending });
     }
     else if (state.page === 'rules') {
         renderRules(pageRoots.rules, {
@@ -136,15 +137,17 @@ function rerender() {
     }
 }
 
-async function withBusy(fn) {
+async function withBusy(fn, pending) {
     if (state.busy) { return; }
     state.busy = true;
+    state.pending = pending || null;
     rerender();
     try {
         await fn();
     }
     finally {
         state.busy = false;
+        state.pending = null;
         rerender();
     }
 }
@@ -181,7 +184,7 @@ const homeHandlers = {
             catch (err) {
                 reportError(err);
             }
-        });
+        }, 'start');
     },
 
     async onStop() {
@@ -203,7 +206,7 @@ const homeHandlers = {
             catch (err) {
                 reportError(err);
             }
-        });
+        }, 'stop');
     },
 
     async onEmergency() {
@@ -234,7 +237,7 @@ const homeHandlers = {
             catch (err) {
                 reportError(err);
             }
-        });
+        }, 'emergency');
     }
 };
 
@@ -365,6 +368,9 @@ async function openRuleDialog(rule, overrides) {
             state.rules.push(Object.assign({}, submitted, { id: makeId() }));
             await persistRules('规则已新增');
         }
+
+        // 重新读一次网卡与分流状态：新增规则后网卡上的「规则在用」、
+        // 首页的启用规则数都会变，只重渲染旧数据会看起来像没刷新
         await loadAll();
     }
     catch (err) {

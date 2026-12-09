@@ -5,14 +5,17 @@ import {
 } from './ui.js';
 
 function renderStatusCard(data, handlers, options) {
-    const busy = options && options.busy === true;
+    const opts = options || {};
+    const busy = opts.busy === true;
+    const pending = opts.pending || null;
     const status = data.status;
 
     const card = el('div', { class: `card status-grid${status.active ? ' is-active' : ''}` });
 
     const main = el('div', { class: 'status-main' }, [
+        // 状态图标直接用软件 logo（路由箭头），不再是盾牌
         el('div', { class: 'status-orb' }, [
-            icon(status.active ? 'shield' : 'routing', 24, { px: 24, filled: status.active })
+            icon('routing', 24, { px: 24, filled: status.active })
         ]),
         el('div', {}, [
             el('div', { class: 'status-title', text: status.active ? '分流已开启' : '分流已关闭' }),
@@ -26,18 +29,39 @@ function renderStatusCard(data, handlers, options) {
     ]);
 
     // 开关合并成一个按钮：按当前状态决定文案与动作
+    // 处理中改为转圈 + 进行中文案，避免看起来像卡住
+    const pendingLabel = {
+        start: '开启中',
+        stop: '关闭中',
+        emergency: '重置中'
+    };
+
     let toggleBtn = null;
-    toggleBtn = status.active
-        ? button('关闭分流', {
+
+    if (busy && pending) {
+        toggleBtn = button(`${pendingLabel[pending] || '处理中'}…`, {
+            appearance: status.active ? 'outline' : 'primary',
+            icon: 'refresh',
+            className: 'is-loading'
+        });
+        toggleBtn.setAttribute('disabled', '');
+        const svg = toggleBtn.querySelector('svg');
+        if (svg) { svg.classList.add('is-spinning'); }
+    }
+    else if (status.active) {
+        toggleBtn = button('关闭分流', {
             icon: 'stop',
             disabled: busy,
             onClick: () => handlers.onStop(toggleBtn)
-        })
-        : accentButton('开启分流', {
+        });
+    }
+    else {
+        toggleBtn = accentButton('开启分流', {
             icon: 'play',
             disabled: busy,
             onClick: () => handlers.onStart(toggleBtn)
         });
+    }
 
     card.appendChild(main);
     card.appendChild(el('div', { class: 'status-actions' }, [toggleBtn]));

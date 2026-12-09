@@ -162,6 +162,7 @@ function button(label, options) {
     if (opts.disabled) { props.disabled = ''; }
     if (opts.title) { props.title = opts.title; }
     if (opts.size) { props.size = opts.size; }
+    if (opts.className) { props.class = opts.className; }
 
     const node = fluent('fluent-button', props);
 

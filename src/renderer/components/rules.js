@@ -87,12 +87,6 @@ function renderRuleRow(rule, adapters, handlers, options) {
 
     const row = el('div', { class: `rule-row${rule.enabled ? '' : ' is-off'}` });
 
-    row.appendChild(toggleSwitch({
-        checked: rule.enabled,
-        disabled: busy,
-        onChange: (next) => handlers.onToggle(rule, next)
-    }));
-
     const targetBox = el('div', {}, [
         el('div', { class: 'rule-name-line', text: rule.name }),
         el('div', { class: 'rule-targets' }, rule.targets.map((target) =>
@@ -121,6 +115,7 @@ function renderRuleRow(rule, adapters, handlers, options) {
     }
     row.appendChild(adapterBox);
 
+    // 右侧一组：编辑 / 删除 / 开关，开关在最右
     row.appendChild(el('div', { class: 'rule-tools' }, [
         button('编辑', {
             appearance: 'outline',
@@ -135,7 +130,14 @@ function renderRuleRow(rule, adapters, handlers, options) {
             icon: 'delete',
             disabled: busy,
             onClick: () => handlers.onDelete(rule)
-        })
+        }),
+        el('div', { class: 'rule-switch' }, [
+            toggleSwitch({
+                checked: rule.enabled,
+                disabled: busy,
+                onChange: (next) => handlers.onToggle(rule, next)
+            })
+        ])
     ]));
 
     return row;
