@@ -126,6 +126,8 @@ function icon(name, size, options) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', `0 0 ${dimension} ${dimension}`);
     svg.setAttribute('aria-hidden', 'true');
+    // 官方图标的 path 不带 fill，默认会是黑色；用 currentColor 才能跟随按钮文字颜色
+    svg.setAttribute('fill', 'currentColor');
     svg.style.width = `${opts.px || dimension}px`;
     svg.style.height = `${opts.px || dimension}px`;
     svg.style.flexShrink = '0';
@@ -411,35 +413,117 @@ const TOAST_ICON = {
     error: 'dismiss'
 };
 
+// 拖动关闭：水平位移超过阈值就滑出，否则回弹
+const SWIPE_LIMIT = 88;
+const SWIPE_MAX_OPACITY = 220;
+
+function enableSwipeDismiss(node) {
+    let startX = 0;
+    let offsetX = 0;
+    let dragging = false;
+
+    const settle = () => {
+        node.style.transition = 'transform 180ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 180ms ease';
+        node.style.transform = '';
+        node.style.opacity = '';
+    };
+
+    const finish = (event) => {
+        if (!dragging) { return; }
+        dragging = false;
+        delete node.dataset.dragging;
+        node.style.cursor = '';
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+
+        if (event && event.pointerId !== undefined && node.hasPointerCapture(event.pointerId)) {
+            node.releasePointerCapture(event.pointerId);
+        }
+
+        if (Math.abs(offsetX) < SWIPE_LIMIT) {
+            settle();
+            return;
+        }
+
+        // 顺着拖动方向滑出，随后立刻移除，避免停在屏幕外
+        const direction = offsetX > 0 ? 1 : -1;
+        node.style.transition = 'transform 160ms ease, opacity 160ms ease';
+        node.style.transform = `translateX(${direction * 130}%)`;
+        node.style.opacity = '0';
+        setTimeout(() => removeToast(node, true), 170);
+    };
+
+    node.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) { return; }
+        dragging = true;
+        node.dataset.dragging = '1';
+        node.style.cursor = 'grabbing';
+        startX = event.clientX;
+        offsetX = 0;
+        node.style.transition = 'none';
+        node.setPointerCapture(event.pointerId);
+
+        // 指针移出卡片或被系统打断时也能正常收尾
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
+    });
+
+    node.addEventListener('pointermove', (event) => {
+        if (!dragging) { return; }
+        offsetX = event.clientX - startX;
+
+        // 横向拖动时阻止选中文字
+        if (Math.abs(offsetX) > 4) { event.preventDefault(); }
+
+        node.style.transform = `translateX(${offsetX}px)`;
+        node.style.opacity = String(Math.max(0.3, 1 - Math.abs(offsetX) / SWIPE_MAX_OPACITY));
+    });
+
+    node.addEventListener('pointerup', finish);
+    node.addEventListener('pointercancel', finish);
+}
+
 function toast(severity, title, text, options) {
     const opts = options || {};
     const stack = document.getElementById('toastStack');
     if (!stack) { return null; }
 
     const node = el('div', { class: `toast is-${severity}` }, [
-        el('span', { class: 'toast-icon' }, [icon(TOAST_ICON[severity] || 'info', 18)]),
+        el('span', { class: 'toast-badge' }, [icon(TOAST_ICON[severity] || 'info', 20, { px: 16 })]),
         el('div', { class: 'toast-body' }, [
             title ? el('div', { class: 'toast-title', text: title }) : null,
             text ? el('div', { class: 'toast-text', text }) : null
-        ]),
-        el('button', {
-            class: 'toast-close',
-            title: '关闭',
-            onclick: () => removeToast(node)
-        }, [icon('dismiss', 12)])
+        ])
     ]);
 
+    enableSwipeDismiss(node);
     stack.appendChild(node);
 
-    // 错误不自动消失
+    // 错误停住不动，其它到时自动收起；拖动期间顺延
     if (severity !== 'error' && opts.sticky !== true) {
-        setTimeout(() => removeToast(node), opts.duration || 3000);
+        const schedule = () => {
+            node.__timer = setTimeout(() => {
+                if (node.dataset.dragging === '1') { schedule(); return; }
+                removeToast(node);
+            }, opts.duration || 3200);
+        };
+        schedule();
     }
+
     return node;
 }
 
-function removeToast(node) {
+// immediate 为真表示滑出动画已跑完，直接摘掉节点
+function removeToast(node, immediate) {
     if (!node || !node.parentNode) { return; }
+    if (node.__timer) {
+        clearTimeout(node.__timer);
+        node.__timer = null;
+    }
+    if (immediate) {
+        node.parentNode.removeChild(node);
+        return;
+    }
     node.classList.add('is-leaving');
     setTimeout(() => {
         if (node.parentNode) { node.parentNode.removeChild(node); }

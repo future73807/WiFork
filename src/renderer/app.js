@@ -72,7 +72,8 @@ function updateTitlebar() {
     const brandSub = document.getElementById('brandSub');
 
     if (chip) {
-        chip.hidden = false;
+        // 读取阶段还不知道权限，先不显示，避免闪一下「重新授权」误导用户
+        chip.hidden = state.loading;
         chip.textContent = state.isAdmin ? '管理员' : '重新授权';
         chip.classList.toggle('is-missing', !state.isAdmin);
         chip.title = state.isAdmin
@@ -95,11 +96,13 @@ function rerender() {
         const activeRoot = pageRoots[state.page];
         if (activeRoot) {
             activeRoot.innerHTML = '';
-            activeRoot.appendChild(el('div', {
-                class: 'tiny',
-                style: { padding: '40px 0', 'text-align': 'center' },
-                text: '正在读取网卡与路由信息…'
-            }));
+            activeRoot.appendChild(el('div', { class: 'loading-state' }, [
+                el('span', { class: 'loading-pill' }, [
+                    icon('refresh', 20, { px: 16 }),
+                    el('span', { text: '读取中' })
+                ]),
+                el('div', { class: 'loading-hint', text: '正在读取网卡与路由信息，首次启动需要几秒' })
+            ]));
         }
         return;
     }

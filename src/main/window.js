@@ -55,9 +55,10 @@ function createWindow(options) {
     };
 
     if (mica) {
-        // 亚克力由系统合成器完成，窗口本身保持不透明：DWM 才会画圆角
-        // 之前用 transparent:true，Win11 会跳过系统圆角，四角变成直角
+        // 亚克力必须配合 transparent:true 才会真正模糊背景（不透明窗口下只是纯色）
+        // 代价是 DWM 不再画圆角与阴影，改由页面在四周留白处自绘
         winOptions.backgroundMaterial = 'acrylic';
+        winOptions.transparent = true;
         winOptions.backgroundColor = '#00000000';
     }
     else {
