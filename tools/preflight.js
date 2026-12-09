@@ -71,18 +71,22 @@ function extractChannels() {
 function checkChannelUsage() {
     const { keys, values } = extractChannels();
     const preload = readText('src/preload.js');
+    const preloadTray = readText('src/preload-tray.js');
     const ipc = readText('src/main/ipc.js');
     const app = readText('src/renderer/app.js');
 
+    // 主窗口与托盘菜单各自有一份 preload，通道可分布在两边
+    const preloads = `${preload}\n${preloadTray}`;
+
     // preload 必须引用通道常量，而不是硬编码字符串
     for (const key of keys) {
-        if (!preload.includes(`CHANNELS.${key}`)) {
-            fail(`preload.js 未使用通道 ${key}`);
+        if (!preloads.includes(`CHANNELS.${key}`)) {
+            fail(`preload 未使用通道 ${key}`);
         }
     }
 
     // 主进程必须为每个 invoke 通道注册处理器
-    const invokeKeys = keys.filter((key) => key !== 'STATE_CHANGED');
+    const invokeKeys = keys.filter((key) => key !== 'STATE_CHANGED' && key !== 'TRAY_MENU_STATE');
     for (const key of invokeKeys) {
         if (!ipc.includes(`CHANNELS.${key}`)) {
             fail(`ipc.js 未注册通道 ${key}`);
@@ -169,6 +173,23 @@ function checkRenderer() {
         }
     }
 
+    // 托盘菜单浮层的独立 preload 同样受约束
+    const preloadTray = readText('src/preload-tray.js');
+    if (!preloadTray.includes('contextBridge.exposeInMainWorld')) {
+        fail('preload-tray.js 未通过 contextBridge 暴露 API');
+    }
+    if (/exposeInMainWorld\([^)]*ipcRenderer/.test(preloadTray)) {
+        fail('preload-tray.js 直接暴露了 ipcRenderer，存在安全风险');
+    }
+
+    // 托盘菜单浮层的页面资源必须齐备，否则菜单白屏
+    for (const item of ['tray-menu.html', 'tray-menu.css', 'tray-menu.js']) {
+        const full = path.join(ROOT, 'src/renderer', item);
+        if (!fs.existsSync(full)) {
+            fail(`托盘菜单缺少资源：${item}`);
+        }
+    }
+
     const mainWindow = readText('src/main/window.js');
     if (!mainWindow.includes('contextIsolation: true')) {
         fail('window.js 未开启 contextIsolation');
@@ -198,13 +219,13 @@ function checkRenderer() {
         if (!uiText.includes("../vendor/fluent.js")) {
             fail('ui.js 未引入打包后的 Fluent 组件');
         }
-        // 按钮与开关使用 Fluent 组件；输入框、下拉、多行文本使用原生元素以稳定尺寸
-        for (const tag of ['fluent-button', 'fluent-switch']) {
+        // 按钮、开关、输入框使用 Fluent 组件；下拉、多行文本使用原生元素（Fluent 下拉在当前版本不可用）
+        for (const tag of ['fluent-button', 'fluent-switch', 'fluent-text-input']) {
             if (!uiText.includes(`'${tag}'`)) {
                 fail(`ui.js 未封装 Fluent 组件：${tag}`);
             }
         }
-        for (const cls of ['native-input', 'native-select', 'native-textarea']) {
+        for (const cls of ['native-select', 'native-textarea']) {
             if (!uiText.includes(cls)) {
                 fail(`ui.js 缺少原生控件样式类：${cls}`);
             }

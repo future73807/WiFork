@@ -227,15 +227,16 @@ function select(options) {
 }
 
 // 单行输入保持 Fluent 组件，表现稳定
-// 单行输入：Fluent 的 text-input 自带较高内边距，高度与其他控件不齐，改用原生元素套样式
+// 单行输入：用 Fluent 官方组件，高度由 design token 控制为 32px
 function textInput(options) {
     const opts = options || {};
-    const node = el('input', {
-        class: 'native-input',
-        type: opts.type || 'text',
-        placeholder: opts.placeholder || ''
-    });
-    if (opts.value !== undefined && opts.value !== null) { node.value = String(opts.value); }
+    const node = fluent('fluent-text-input', {});
+    node.style.cssText = 'width:100%;max-width:100%;min-width:0;box-sizing:border-box;display:block';
+    if (opts.placeholder) { node.setAttribute('placeholder', opts.placeholder); }
+    if (opts.type) { node.setAttribute('type', opts.type); }
+    if (opts.value !== undefined && opts.value !== null && opts.value !== '') {
+        node.value = String(opts.value);
+    }
     if (typeof opts.onInput === 'function') { node.addEventListener('input', opts.onInput); }
     if (typeof opts.onChange === 'function') { node.addEventListener('change', opts.onChange); }
     return node;

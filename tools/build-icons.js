@@ -17,6 +17,8 @@ const WANTED = {
     info: 'info',
     stop: 'stop',
     play: 'play',
+    power: 'power',
+    pause: 'pause',
     flash: 'flash',
     plug: 'plug_connected',
     wifi: 'wifi_1',

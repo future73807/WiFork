@@ -18,7 +18,10 @@ const CHANNELS = {
     APP_RELAUNCH_ADMIN: 'app:relaunchAsAdmin',
     APP_GET_LOG: 'app:getLog',
     APP_QUIT: 'app:quit',
-    STATE_CHANGED: 'state:changed'
+    STATE_CHANGED: 'state:changed',
+    TRAY_MENU_ACTION: 'trayMenu:action',
+    TRAY_MENU_HIDE: 'trayMenu:hide',
+    TRAY_MENU_STATE: 'trayMenu:state'
 };
 
 const RULE_TYPES = ['ip', 'cidr', 'domain'];

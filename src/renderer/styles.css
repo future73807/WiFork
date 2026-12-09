@@ -203,14 +203,13 @@ body {
     -webkit-app-region: no-drag;
 }
 
-/* 权限胶囊 */
+/* 权限胶囊：去掉了文字前的小圆点 */
 .perm-chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
     height: 26px;
     padding: 0 12px;
-    margin-right: 8px;
+    margin-right: 14px;
     border-radius: 999px;
     background: var(--ok-soft);
     color: var(--ok);
@@ -218,18 +217,15 @@ body {
     font-weight: 500;
 }
 
-.perm-chip::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-}
-
 .perm-chip.is-missing {
     background: var(--bad-soft);
     color: var(--bad);
     cursor: pointer;
+}
+
+/* 设置页里的权限胶囊对齐右侧 */
+.row-between .perm-chip {
+    margin-right: 0;
 }
 
 .caption-btn {
@@ -601,6 +597,15 @@ fluent-button[size="large"] {
     transition: border-color 120ms ease, background-color 120ms ease;
 }
 
+/* Fluent 输入框：与按钮、下拉同高 */
+fluent-text-input {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: block;
+    box-sizing: border-box;
+}
+
 .native-input::placeholder,
 .native-textarea::placeholder {
     color: var(--text-tertiary);
@@ -674,13 +679,27 @@ fluent-button[size="large"] {
 .rule-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) minmax(150px, 190px) auto;
-    gap: 14px;
+    gap: 16px;
     align-items: center;
     background: var(--layer);
     border: 1px solid var(--stroke);
     border-radius: var(--radius-card);
-    padding: 12px 16px;
+    padding: 12px 16px 12px 18px;
     box-shadow: var(--shadow-card);
+}
+
+/* 开关与右侧操作区之间留出明显空隙 */
+.rule-row > fluent-switch {
+    flex: 0 0 auto;
+    margin-right: 6px;
+}
+
+.rule-tools {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: flex-end;
+    margin-left: 10px;
 }
 
 .rule-row.is-off {

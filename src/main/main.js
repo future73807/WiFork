@@ -70,10 +70,10 @@ function notifyRenderer(channel, payload) {
 async function trayStart() {
     try {
         const data = await split.start();
-        trayModule.setActive(true);
+        syncTray(true);
         notifyRenderer('tray:result', { action: 'start', ok: true, data });
     } catch (e) {
-        trayModule.setActive(false);
+        syncTray(false);
         notifyRenderer('tray:result', { action: 'start', ok: false, error: e.message, code: e.code });
     }
 }
@@ -81,7 +81,7 @@ async function trayStart() {
 async function trayStop() {
     try {
         const data = await split.stop();
-        trayModule.setActive(false);
+        syncTray(false);
         notifyRenderer('tray:result', { action: 'stop', ok: true, data });
     } catch (e) {
         notifyRenderer('tray:result', { action: 'stop', ok: false, error: e.message, code: e.code });
@@ -91,10 +91,26 @@ async function trayStop() {
 async function trayEmergency() {
     try {
         const data = await split.emergencyReset();
-        trayModule.setActive(false);
+        syncTray(false);
         notifyRenderer('tray:result', { action: 'emergency', ok: true, data });
     } catch (e) {
         notifyRenderer('tray:result', { action: 'emergency', ok: false, error: e.message, code: e.code });
+    }
+}
+
+// 托盘同步：图标颜色 + 菜单项都跟着状态走
+let adminState = null;
+
+async function syncTray(active) {
+    try {
+        if (adminState === null) {
+            const data = await bridge.invoke('is-admin');
+            adminState = data.admin === true;
+        }
+        trayModule.updateTray(active, adminState);
+    }
+    catch (e) {
+        trayModule.setActive(active);
     }
 }
 
@@ -167,7 +183,7 @@ else {
 
         // 启动时同步托盘状态与业务状态
         split.status().then((status) => {
-            trayModule.setActive(status.active);
+            syncTray(status.active);
         }).catch(() => { /* 状态读取失败不影响启动 */ });
 
         // 无管理员权限时给出提示，但不阻塞界面
