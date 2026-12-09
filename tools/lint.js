@@ -7,7 +7,10 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE_DIRS = ['src', 'tools'];
-const SKIP_DIRS = new Set(['node_modules', '.git', 'backups', 'logs', '.state', '.goals', 'dist', 'out', 'vendor']);
+const SKIP_DIRS = new Set([
+    'node_modules', '.git', 'backups', 'logs', '.state', '.goals',
+    'dist', 'dist-wpf', 'out', 'vendor', 'bin', 'obj', 'Assets', 'assets'
+]);
 
 // 需要 UTF-8 带 BOM 的 PowerShell 文件
 function requiresBom(file) {

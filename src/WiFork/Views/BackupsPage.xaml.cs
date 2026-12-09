@@ -1,0 +1,160 @@
+// BackupsPage.xaml.cs - 备份列表、手动备份、恢复
+
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using WiFork.Models;
+using WiFork.Services;
+
+namespace WiFork.Views;
+
+public partial class BackupsPage : UserControl
+{
+    private static readonly Dictionary<string, string> ReasonLabels = new()
+    {
+        ["start"] = "开启前",
+        ["stop"] = "关闭前",
+        ["manual"] = "手动",
+        ["restore"] = "恢复前",
+        ["emergency"] = "急救"
+    };
+
+    private AppServices _services = null!;
+    private MainWindow _window = null!;
+    private List<BackupEntry> _backups = new();
+
+    public BackupsPage()
+    {
+        InitializeComponent();
+    }
+
+    public void Attach(AppServices services, MainWindow window)
+    {
+        _services = services;
+        _window = window;
+    }
+
+    public async Task RefreshAsync()
+    {
+        try
+        {
+            _backups = (await _services.Split.ListBackupsAsync()).ToList();
+        }
+        catch (BridgeException ex)
+        {
+            _services.Store.AppendLog($"读取备份列表失败：{ex.Message}");
+            _backups = new List<BackupEntry>();
+        }
+
+        Apply();
+    }
+
+    private void Apply()
+    {
+        CountText.Text = $"共 {_backups.Count} 个备份";
+
+        if (_backups.Count == 0)
+        {
+            BackupsGrid.Visibility = Visibility.Collapsed;
+            EmptyText.Visibility = Visibility.Visible;
+            EmptyText.Text = "还没有备份\n每次开启与关闭分流前都会自动备份完整路由表，也可以点「立即备份」手动创建。";
+        }
+        else
+        {
+            BackupsGrid.ItemsSource = _backups.Select(item => new BackupRow(
+                item.File,
+                ReasonLabels.GetValueOrDefault(item.Reason, string.IsNullOrEmpty(item.Reason) ? "—" : item.Reason),
+                item.Count,
+                FormatTime(item.CreatedAt),
+                item.File)).ToList();
+
+            BackupsGrid.Visibility = Visibility.Visible;
+            EmptyText.Visibility = Visibility.Collapsed;
+        }
+
+        _window.SetSubtitle($"共 {_backups.Count} 个备份");
+    }
+
+    private static string FormatTime(string iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso))
+        {
+            return "—";
+        }
+
+        return DateTime.TryParse(iso, out var time) ? time.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : iso;
+    }
+
+    private async void OnCreate(object sender, RoutedEventArgs e)
+    {
+        CreateButton.IsEnabled = false;
+        try
+        {
+            var backup = await _services.Split.CreateBackupAsync("manual");
+            await RefreshAsync();
+            MessageBox.Show($"已创建备份：{backup.File}\n共 {backup.Count} 条路由。", "备份完成",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "备份失败", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            CreateButton.IsEnabled = true;
+        }
+    }
+
+    private void OnOpenFolder(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(_services.Store.BackupDir);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _services.Store.BackupDir,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "无法打开目录", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void OnRestore(object sender, RoutedEventArgs e)
+    {
+        var file = (sender as FrameworkElement)?.Tag as string;
+        if (string.IsNullOrWhiteSpace(file))
+        {
+            return;
+        }
+
+        var confirmed = MessageBox.Show(
+            $"确定用「{file}」覆盖当前路由表吗？\n\n当前路由表不会先备份，恢复后无法撤销。",
+            "恢复备份", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Bridge.InvokeRawAsync("restore-backup", new { file });
+            _services.Store.AppendLog($"恢复备份：{file}");
+            await RefreshAsync();
+            MessageBox.Show("备份已恢复。", "恢复完成", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "恢复失败", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>表格行模型。</summary>
+    public sealed record BackupRow(string File, string ReasonLabel, int Count, string CreatedLabel, string RestoreTag);
+}
+
+

@@ -4,7 +4,11 @@
 
 典型场景：笔记本同时插着网线又连着 WiFi，某个内网系统只有 WiFi 能通。写一条规则让它的流量走 WLAN，其它访问照旧走有线，不用拔网线，也不用配代理。
 
-界面使用微软官方的 [Fluent UI Web Components](https://github.com/microsoft/fluentui)，即 WinUI 3 / Windows 11 所用的那套 Fluent 2 设计语言。
+界面使用 [WPF-UI](https://github.com/lepoco/wpfui)，即 Win11 那套 Fluent 2 设计语言在 WPF 上的实现。
+
+> 0.4.0 起从 Electron 重写为 WPF（.NET 8）。重写只为解决一个真问题：
+> 便携 exe 的体积与启动速度。现在单文件 exe 不依赖 Web 运行时，
+> 不需要 Node.js，也不需要预装 .NET。
 
 ## 一分钟上手
 
@@ -39,45 +43,42 @@ WiFork 的一条规则最终变为**网络层的一条明细路由**：目标地
 
 ### 直接用打包好的 exe
 
-`dist/WiFork-0.4.0-portable.exe` 是免安装单文件，双击即可运行，不 需要 Node.js，不需要安装任何东西。
+`dist-wpf/WiFork.exe` 是自包含单文件，双击即可运行。
+不需要 Node.js，不需要预装 .NET，不需要安装任何东西。
 
-因为是写系统路由表，exe 已声明需要管理员权限，启动时会弹 UAC，选「是」。程序不会常驻后台服务，关掉窗口即退出。
+因为是写系统路由表，建议以管理员身份运行；非管理员启动时界面会提示，
+并提供「重新授权」按钮直接提权重启。程序不会常驻后台服务，
+关掉窗口即退出（可在设置里改为最小化到托盘）。
 
-### 从源码运行
+### 从源码构建
 
-需要 Windows 10 及以上、Node.js 18 及以上。
-
-```bash
-npm install     # 自动打包 Fluent 控件并生成图标
-npm start
-```
-
-### 自己打包
+需要 Windows 10 及以上、[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。
 
 ```bash
-npm run dist        # 产出免安装 exe 到 dist/
-npm run dist:dir    # 只产出免压缩目录，调试打包问题时用
+node tools/build-wpf.js build      # 编译
+node tools/build-wpf.js verify     # 端到端验证（真实增删路由）
+node tools/build-wpf.js publish    # 发布单文件 exe 到 dist-wpf/
+node tools/build-wpf.js all        # 三步一起跑
 ```
 
-首次打包会从镜像下载 Electron 与 NSIS 资源。打包流程会自动先跑一遍质量门禁。
+发布后会自检：exe 存在、桥脚本与托盘图标随包发布、桥脚本 BOM 完好。
+缺任何一项都会直接失败，不会产出跑不起来的包。
 
-如果 `src/renderer/vendor/fluent.js` 或 `src/renderer/components/icons.js` 缺失，单独重建：
+托盘与应用图标由 `tools/build-icon.js` 生成，需要换图形时重跑：
 
 ```bash
-npm run build:vendor    # 打包 Fluent 控件
-npm run build:icons     # 从官方图标包提取图标
-npm run build:app-icon  # 重新生成 src/assets 下的三版应用图标
+npx electron tools/build-icon.js
 ```
 
-### 开发与验证命令
+### 验证命令
 
 ```
-npm run dev          开发模式，自动打开开发者工具
-npm run preflight    质量门禁：静态检查 + 结构检查
-npm run smoke        冒烟测试：验证 PowerShell 桥与规则展开
-npm run e2e          后端端到端：真实增删路由，使用文档保留地址
-npm run ui-flow      界面端到端：通过界面完成开启与关闭
+node tools/build-wpf.js verify   端到端：桥连通、规则展开、真实增删路由、零残留、旧配置兼容
+node tools/lint.js              静态检查：语法、编码、缩进、emoji（若有旧版脚本）
 ```
+
+`verify` 会真实写入一条路由再删掉，并用文档保留地址 `203.0.113.99`，
+不会碰你正在用的规则。
 
 ## 规则怎么写
 
@@ -157,34 +158,40 @@ WiFork 列出本机全部网卡并按类型分类：
 
 ## 技术栈
 
-| 层       | 实现                                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------------ |
-| 界面     | Electron + Fluent UI Web Components（官方包，非手写模仿）                                                          |
-| 图标     | Fluent System Icons（微软官方图标包，与 Windows 11 同一套）                                                        |
-| 控件     | `fluent-button`、`fluent-switch`、`fluent-text-input` 等官方组件，配色由 `setTheme` 注入 Fluent 2 设计令牌 |
-| 主进程   | 窗口、托盘、IPC、配置与备份调度                                                                                    |
-| 网络操作 | PowerShell 桥，全部结果以 JSON 回传                                                                                |
+| 层       | 实现                                                                     |
+| -------- | ------------------------------------------------------------------------ |
+| 界面     | WPF + WPF-UI（Fluent 2 设计语言，Mica 背景、圆角、官方控件）             |
+| 运行时   | .NET 8（自包含发布，目标机不需要装 .NET）                                |
+| 配置存储 | `%APPDATA%\WiFork` 下的 JSON，与旧版格式一致                             |
+| 网络操作 | PowerShell 桥 `WiForkBridge.ps1`，全部结果以 JSON 回传                    |
 
-图标不是手绘的 SVG。`tools/build-icons.js` 从 `@fluentui/svg-icons`（两万余个官方图标）中按需提取，生成本地模块，只有用到的二十来个会被打包。
+### 为什么是 WPF 而不是 WinUI 3
 
-下拉框与多行文本框使用原生元素并套用 Fluent 外观，因为官方组件在窄容器里宽度不稳定。
+唯一拉开差距的是**部署方式**。这个项目交付的是便携单文件 exe，WPF 自包含发布一条命令就能做到；
+WinUI 3 要么打成 MSIX，要么自己处理自包含部署的一堆细节。界面观感上 WPF-UI 已能到 90%，
+而 Win10 兼容性 WPF 更稳。
 
 ## 目录结构
 
 ```
-src/main/            主进程：窗口、托盘、图标、IPC、配置、备份、分流编排
-src/preload.js       contextBridge 白名单 API
-src/shared/          IPC 通道常量
-src/bridge/          PowerShell JSON 桥，真实网络操作在这里
-                     打包时解压到 app.asar.unpacked，否则 PowerShell 无法执行
-src/assets/          应用图标（由 tools/build-icon.js 生成）
-src/renderer/
-  app.js             页面切换与动作编排
-  components/        四个页面模块 + ui.js（Fluent 封装）
-  vendor/fluent.js   Fluent 组件打包产物（自动生成）
-  vendor-entry.js    打包入口
-tools/               检查、测试、截图、打包、图标生成脚本
-dist/                打包输出（免安装 exe）
+src/WiFork/                  WPF 应用（.NET 8）
+  App.xaml(.cs)              入口：单实例、主题、异常处理、退出清理
+  AppServices.cs             服务装配
+  Views/                     主窗口 + 四个页面 + 规则弹窗
+  Services/
+    BridgeClient.cs          PowerShell 桥的进程封装与 JSON 解析
+    ConfigStore.cs           config.json / state.json / 日志读写
+    RuleService.cs           目标展开（ip→/32、cidr 原样、域名解析）与校验
+    SplitService.cs          开启 / 关闭 / 急救 / 退出清理的流程编排
+    TrayService.cs           托盘图标与右键菜单（Shell_NotifyIcon）
+    AppPaths.cs              资源与数据目录定位
+  Models/Models.cs           规则、网卡、备份、状态的数据结构
+  Assets/                    窗口图标
+src/WiFork.Verify/           控制台端到端验证器（真实增删路由）
+src/bridge/WiForkBridge.ps1  PowerShell JSON 桥，真实网络操作在这里
+src/assets/                  应用图标与托盘位图（由 tools/build-icon.js 生成）
+tools/                       构建、验证、图标生成脚本
+dist-wpf/                    发布输出（自包含单文件 exe）
 ```
 
 运行时数据全部在 `%APPDATA%\WiFork`：
@@ -195,6 +202,8 @@ state.json           当前生效的路由
 backups/             路由表备份
 logs/                应用日志与桥日志
 ```
+
+配置格式与 0.3.0（Electron 版）完全一致，升级不会丢规则。
 
 打包后程序目录是只读的，所以备份与日志一律写到上面这个位置，不再写在程序目录里。
 

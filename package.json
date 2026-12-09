@@ -1,76 +1,14 @@
 {
-  "name": "wifork",
-  "version": "0.4.0",
-  "description": "WiFork - 让指定 IP / 域名走指定网卡，其余走默认网卡",
-  "main": "src/main/main.js",
   "private": true,
-  "author": "WiFork",
-  "license": "MIT",
+  "version": "0.4.0",
+  "description": "把指定目标的流量切到另一张网卡，其余流量保持原路径",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --dev",
     "lint": "node tools/lint.js",
-    "preflight": "node tools/lint.js && node tools/preflight.js",
-    "smoke": "node tools/smoke.js",
-    "e2e": "node tools/e2e.js",
-    "ui-flow": "electron tools/ui-flow.js",
-    "shoot": "electron tools/shoot.js",
-    "build:vendor": "node tools/build-vendor.js",
-    "build:icons": "node tools/build-icons.js",
-    "build:app-icon": "electron tools/build-icon.js",
-    "postinstall": "node tools/build-vendor.js && node tools/build-icons.js",
-    "dist": "npm run preflight && electron-builder --win portable --x64 && npm run verify:dist",
-    "dist:dir": "npm run preflight && electron-builder --win dir --x64 && npm run verify:dist",
-    "verify:dist": "node tools/verify-dist.js"
+    "verify": "node tools/build-wpf.js verify",
+    "publish": "node tools/build-wpf.js publish",
+    "build:icon": "npx electron tools/build-icon.js",
+    "build": "node tools/build-wpf.js build",
+    "all": "node tools/build-wpf.js all"
   },
-  "devDependencies": {
-    "@fluentui/svg-icons": "^1.1.347",
-    "electron": "^33.2.0",
-    "electron-builder": "^26.18.0",
-    "esbuild": "^0.28.2"
-  },
-  "dependencies": {
-    "@fluentui/web-components": "^3.2.5"
-  },
-  "build": {
-    "appId": "com.wifork.app",
-    "productName": "WiFork",
-    "copyright": "Copyright 2026 WiFork",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "src/**/*",
-      "!src/**/*.map",
-      "package.json",
-      "!**/*.map",
-      "!**/node_modules/**/{test,__tests__,tests,example,examples,docs,doc}/**"
-    ],
-    "asar": true,
-    "asarUnpack": [
-      "src/bridge/**/*",
-      "src/assets/**/*"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "artifactName": "WiFork-${version}-portable.exe",
-      "requestedExecutionLevel": "requireAdministrator",
-      "icon": "src/assets/icon.ico"
-    },
-    "portable": {
-      "artifactName": "WiFork-${version}-portable.exe",
-      "unpackDirName": "WiFork",
-      "requestExecutionLevel": "admin"
-    },
-    "compression": "maximum",
-    "removePackageScripts": true,
-    "publish": null
-  }
+  "name": "wifork"
 }

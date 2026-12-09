@@ -7,3 +7,6 @@ backups/
 .goals/
 *.log
 .DS_Store
+dist-wpf/
+bin/
+obj/
