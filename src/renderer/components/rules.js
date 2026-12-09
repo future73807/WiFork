@@ -391,44 +391,43 @@ function renderRules(root, data, handlers, options) {
         root.appendChild(list);
     }
 
-    // 网卡：一个总标题下分物理与虚拟，虚拟可折叠
+    // 网卡分两组：物理网卡默认展开，虚拟与系统网卡收在下面
     const usedIndexes = new Set(data.rules.map((item) => item.adapterIndex).filter(Boolean));
     const physical = data.adapters.filter((item) => item.category === 'physical');
     const virtual = data.adapters.filter((item) => item.category !== 'physical');
 
-    root.appendChild(el('div', {
-        class: 'section-label is-spaced',
-        text: `本机网卡（物理 ${physical.length} 张，虚拟 ${virtual.length} 张）`
-    }));
-
-    if (physical.length > 0) {
-        const grid = el('div', { class: 'adapter-grid' });
-        for (const adapter of physical) {
-            grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
-        }
-        root.appendChild(grid);
-    }
-    else {
-        root.appendChild(emptyState('没有物理网卡', '请确认网卡驱动正常', 'plug'));
-    }
+    root.appendChild(renderAdapterGroup('物理网卡', physical, usedIndexes, handlers, true));
 
     if (virtual.length > 0) {
-        const details = el('details', { class: 'disclosure', style: { 'margin-top': '16px' } }, [
-            el('summary', {}, [
-                el('span', { text: '虚拟 / 系统网卡' }),
-                el('span', { class: 'disclosure-count', text: `${virtual.length} 张` })
-            ])
-        ]);
+        root.appendChild(renderAdapterGroup('虚拟网卡', virtual, usedIndexes, handlers, false));
+    }
+}
 
-        const body = el('div', { class: 'disclosure-body' });
+// 分组：title 为分类名，open 决定是否默认展开
+function renderAdapterGroup(title, adapters, usedIndexes, handlers, open) {
+    const details = el('details', { class: 'disclosure is-group' });
+    if (open) { details.open = true; }
+
+    details.appendChild(el('summary', {}, [
+        el('span', { text: title }),
+        el('span', { class: 'disclosure-count', text: `${adapters.length} 张` })
+    ]));
+
+    const body = el('div', { class: 'disclosure-body' });
+
+    if (adapters.length === 0) {
+        body.appendChild(emptyState(`没有${title}`, '请确认网卡驱动正常', 'plug'));
+    }
+    else {
         const grid = el('div', { class: 'adapter-grid' });
-        for (const adapter of virtual) {
+        for (const adapter of adapters) {
             grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
         }
         body.appendChild(grid);
-        details.appendChild(body);
-        root.appendChild(details);
     }
+
+    details.appendChild(body);
+    return details;
 }
 
 export { renderRules, renderRuleForm, parseTargets };

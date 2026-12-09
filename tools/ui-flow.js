@@ -41,7 +41,7 @@ function callBridge(action, payload) {
     const resultFile = path.join(ROOT, 'logs', `ui-bridge-${Date.now()}.json`);
     const args = [
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-        '-File', path.join(ROOT, 'bridge', 'WiForkBridge.ps1'),
+        '-File', path.join(ROOT, 'src', 'bridge', 'WiForkBridge.ps1'),
         '-Action', action, '-ResultFile', resultFile,
         '-DataDir', dataDir()
     ];

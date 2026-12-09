@@ -17,6 +17,7 @@
     "shoot": "electron tools/shoot.js",
     "build:vendor": "node tools/build-vendor.js",
     "build:icons": "node tools/build-icons.js",
+    "build:app-icon": "electron tools/build-icon.js",
     "postinstall": "node tools/build-vendor.js && node tools/build-icons.js",
     "dist": "npm run preflight && electron-builder --win portable --x64",
     "dist:dir": "npm run preflight && electron-builder --win dir --x64"
@@ -35,19 +36,18 @@
     "productName": "WiFork",
     "copyright": "Copyright 2026 WiFork",
     "directories": {
-      "output": "dist",
-      "buildResources": "build"
+      "output": "dist"
     },
     "files": [
       "src/**/*",
-      "bridge/**/*",
+      "!src/**/*.map",
       "package.json",
       "!**/*.map",
       "!**/node_modules/**/{test,__tests__,tests,example,examples,docs,doc}/**"
     ],
     "asar": true,
     "asarUnpack": [
-      "bridge/**/*"
+      "src/bridge/**/*"
     ],
     "win": {
       "target": [
@@ -58,7 +58,7 @@
       ],
       "artifactName": "WiFork-${version}-portable.exe",
       "requestedExecutionLevel": "requireAdministrator",
-      "icon": "build/icon.ico"
+      "icon": "src/assets/icon.ico"
     },
     "portable": {
       "artifactName": "WiFork-${version}-portable.exe",

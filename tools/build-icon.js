@@ -1,4 +1,4 @@
-// build-icon.js - 生成应用图标 build/icon.ico
+// build-icon.js - 生成应用图标 src/assets/icon.ico
 // 用 Electron 渲染 SVG 成 PNG，再打包成多尺寸 ICO，避免引入原生图像库
 
 const path = require('path');
@@ -7,7 +7,7 @@ const os = require('os');
 const { app, BrowserWindow } = require('electron');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT_DIR = path.join(ROOT, 'build');
+const OUT_DIR = path.join(ROOT, 'src', 'assets');
 const ICON_DIR = path.join(ROOT, 'node_modules', '@fluentui', 'svg-icons', 'icons');
 
 // Windows 图标需要的尺寸
@@ -22,12 +22,12 @@ function readFluentIcon(name) {
     return svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim();
 }
 
-// 白底黑标：白色圆角底 + 深色路由图标，深浅背景下都清楚
-function buildSvg(inner) {
+// 白底彩标：白色圆角底 + 路由图标；glyph 决定图标颜色，与托盘状态色对应
+function buildSvg(inner, glyph) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
     <rect x="0" y="0" width="256" height="256" rx="52" fill="#ffffff"/>
     <rect x="1" y="1" width="254" height="254" rx="51" fill="none" stroke="#dcdcdc" stroke-width="2"/>
-    <g transform="translate(56 56) scale(6)" fill="#1b1b1b" color="#1b1b1b">
+    <g transform="translate(56 56) scale(6)" fill="${glyph}" color="${glyph}">
         ${inner}
     </g>
 </svg>`;
@@ -70,9 +70,14 @@ async function main() {
     }
 
     const inner = readFluentIcon('arrow_routing_24_filled');
-    const svg = buildSvg(inner);
-    const svgPath = path.join(os.tmpdir(), 'wifork-icon.svg');
-    fs.writeFileSync(svgPath, svg, 'utf8');
+
+    // 三版图标：默认（黑）、分流关闭（灰）、分流开启（绿）
+    // 运行时用 setIcon 切换后两版，任务栏图标就会随状态变色
+    const VARIANTS = [
+        { file: 'icon.ico', glyph: '#1b1b1b' },
+        { file: 'icon-off.ico', glyph: '#5d5d5d' },
+        { file: 'icon-on.ico', glyph: '#107c10' }
+    ];
 
     const win = new BrowserWindow({
         width: 256,
@@ -83,27 +88,33 @@ async function main() {
         webPreferences: { offscreen: true }
     });
 
-    await win.loadFile(svgPath);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    for (const variant of VARIANTS) {
+        const svg = buildSvg(inner, variant.glyph);
+        const svgPath = path.join(os.tmpdir(), 'wifork-icon.svg');
+        fs.writeFileSync(svgPath, svg, 'utf8');
 
-    const pngList = [];
-    for (const size of SIZES) {
-        // 用 deviceScaleFactor 直接渲染目标尺寸
-        win.webContents.setZoomFactor(1);
-        const image = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
-        const resized = image.resize({ width: size, height: size, quality: 'best' });
-        pngList.push({ size, data: resized.toPNG() });
+        await win.loadFile(svgPath);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        const pngList = [];
+        for (const size of SIZES) {
+            win.webContents.setZoomFactor(1);
+            const image = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
+            const resized = image.resize({ width: size, height: size, quality: 'best' });
+            pngList.push({ size, data: resized.toPNG() });
+        }
+
+        const ico = buildIco(pngList);
+        fs.writeFileSync(path.join(OUT_DIR, variant.file), ico);
+
+        // 默认那版同时留一份 PNG，供文档与界面预览
+        if (variant.file === 'icon.ico') {
+            fs.writeFileSync(path.join(OUT_DIR, 'icon.png'), pngList[pngList.length - 1].data);
+        }
+
+        console.log(`图标已生成：src/assets/${variant.file}（${SIZES.join('/')}，${Math.round(ico.length / 1024)} KB）`);
     }
 
-    const ico = buildIco(pngList);
-    const icoPath = path.join(OUT_DIR, 'icon.ico');
-    fs.writeFileSync(icoPath, ico);
-
-    // 同时留一份 PNG 供其他用途
-    const pngPath = path.join(OUT_DIR, 'icon.png');
-    fs.writeFileSync(pngPath, pngList[pngList.length - 1].data);
-
-    console.log(`图标已生成：build/icon.ico（${SIZES.join('/')}，${Math.round(ico.length / 1024)} KB）`);
     app.exit(0);
 }
 

@@ -28,7 +28,7 @@ function callBridge(action, payload) {
     const resultFile = path.join(TEST_CONFIG_DIR, `bridge-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`);
     const args = [
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-        '-File', path.join(ROOT, 'bridge', 'WiForkBridge.ps1'),
+        '-File', path.join(ROOT, 'src', 'bridge', 'WiForkBridge.ps1'),
         '-Action', action,
         '-ResultFile', resultFile,
         // 与应用保持一致，备份写到 userData 而不是程序目录

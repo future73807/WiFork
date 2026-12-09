@@ -36,7 +36,8 @@ const WANTED = {
     branch: 'branch',
     network: 'virtual_network',
     chevronDown: 'chevron_down',
-    restore: 'arrow_counterclockwise'
+    restore: 'arrow_counterclockwise',
+    home: 'home'
 };
 
 // 尺寸：导航用 20，其它用 20 保持一致

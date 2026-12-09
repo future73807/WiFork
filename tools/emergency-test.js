@@ -22,7 +22,7 @@ function callBridge(action, payload) {
     const resultFile = path.join(ROOT, 'logs', `em-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.json`);
     const args = [
         '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-        '-File', path.join(ROOT, 'bridge', 'WiForkBridge.ps1'),
+        '-File', path.join(ROOT, 'src', 'bridge', 'WiForkBridge.ps1'),
         '-Action', action, '-ResultFile', resultFile,
         '-DataDir', DATA_DIR
     ];

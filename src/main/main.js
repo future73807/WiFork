@@ -98,10 +98,13 @@ async function trayEmergency() {
     }
 }
 
-// 托盘同步：图标颜色 + 菜单项都跟着状态走
+// 托盘与任务栏图标同步：颜色都与分流状态一致
 let adminState = null;
 
 async function syncTray(active) {
+    // 任务栏图标：关闭灰、开启绿
+    windowModule.setWindowIcon(getWindow(), active);
+
     try {
         if (adminState === null) {
             const data = await bridge.invoke('is-admin');

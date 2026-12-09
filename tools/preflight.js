@@ -101,7 +101,7 @@ function checkChannelUsage() {
 /* ---------------- 桥动作 ---------------- */
 
 function checkBridge() {
-    const bridgePath = 'bridge/WiForkBridge.ps1';
+    const bridgePath = 'src/bridge/WiForkBridge.ps1';
     const text = readText(bridgePath);
 
     const required = [
@@ -126,7 +126,7 @@ function checkBridge() {
     const buffer = fs.readFileSync(path.join(ROOT, bridgePath));
     const hasBom = buffer[0] === 0xEF && buffer[1] === 0xBB && buffer[2] === 0xBF;
     if (!hasBom) {
-        fail('bridge/WiForkBridge.ps1 缺少 UTF-8 BOM');
+        fail('src/bridge/WiForkBridge.ps1 缺少 UTF-8 BOM');
     }
 
     // 桥不应把结果写到 stdout 之外的地方作为唯一通路

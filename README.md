@@ -66,6 +66,7 @@ npm run dist:dir    # 只产出免压缩目录，调试打包问题时用
 ```bash
 npm run build:vendor    # 打包 Fluent 控件
 npm run build:icons     # 从官方图标包提取图标
+npm run build:app-icon  # 重新生成 src/assets 下的三版应用图标
 ```
 
 ### 开发与验证命令
@@ -171,18 +172,18 @@ WiFork 列出本机全部网卡并按类型分类：
 ## 目录结构
 
 ```
-src/main/            主进程：窗口、托盘、IPC、配置、备份、分流编排
+src/main/            主进程：窗口、托盘、图标、IPC、配置、备份、分流编排
 src/preload.js       contextBridge 白名单 API
 src/shared/          IPC 通道常量
+src/bridge/          PowerShell JSON 桥，真实网络操作在这里
+                     打包时解压到 app.asar.unpacked，否则 PowerShell 无法执行
+src/assets/          应用图标（由 tools/build-icon.js 生成）
 src/renderer/
   app.js             页面切换与动作编排
   components/        四个页面模块 + ui.js（Fluent 封装）
   vendor/fluent.js   Fluent 组件打包产物（自动生成）
   vendor-entry.js    打包入口
-bridge/              PowerShell JSON 桥，真实网络操作在这里
-                    打包时解压到 app.asar.unpacked，否则 PowerShell 无法执行
 tools/               检查、测试、截图、打包、图标生成脚本
-build/icon.ico       应用图标（由 tools/build-icon.js 生成）
 dist/                打包输出（免安装 exe）
 ```
 

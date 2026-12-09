@@ -8,7 +8,7 @@ const os = require('os');
 
 // 打包后代码在 app.asar 里，PowerShell 无法执行 asar 内的文件，
 // 因此桥脚本经 asarUnpack 解到 app.asar.unpacked，这里要换回真实路径。
-function resolveBridgeRoot() {
+function resolveAppRoot() {
     const root = path.resolve(__dirname, '..', '..');
     if (root.includes('app.asar')) {
         return root.replace('app.asar', 'app.asar.unpacked');
@@ -16,8 +16,8 @@ function resolveBridgeRoot() {
     return root;
 }
 
-const ROOT = resolveBridgeRoot();
-const BRIDGE_SCRIPT = path.join(ROOT, 'bridge', 'WiForkBridge.ps1');
+const ROOT = resolveAppRoot();
+const BRIDGE_SCRIPT = path.join(ROOT, 'src', 'bridge', 'WiForkBridge.ps1');
 const POWERSHELL = 'powershell.exe';
 const DEFAULT_TIMEOUT_MS = 60000;
 

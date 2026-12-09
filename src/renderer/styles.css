@@ -1,18 +1,20 @@
 /* styles.css - 统一设计系统
    字号只有四档：12 说明 / 14 正文 / 20 强调 / 28 页面标题
-   控件高度统一 32px；窗口背景由系统亚克力提供，这里只叠一层可读性色纱 */
+   控件高度统一 32px；窗口底色不透明，圆角与阴影由系统绘制 */
 
 :root {
-    /* 色纱：只压一层薄雾保证可读，透明度必须够低，否则会把亚克力模糊完全盖住 */
-    --tint: rgba(243, 243, 243, 0.30);
-    --layer: rgba(255, 255, 255, 0.62);
-    --layer-strong: rgba(255, 255, 255, 0.84);
-    --layer-subtle: rgba(255, 255, 255, 0.42);
+    /* 实色分层：标题栏稍深，内容区稍浅，与 Win11 应用的层次一致 */
+    --tint: #f3f3f3;
+    --shell-bg: #f3f3f3;
+    --titlebar-bg: #e9edf3;
+    --content-bg: #f9f9f9;
 
-    /* 分层：标题栏稍深，内容区稍浅，与 Win11 应用的层次一致 */
-    --titlebar-bg: rgba(216, 221, 230, 0.62);
-    --content-bg: rgba(252, 252, 252, 0.44);
-    --flyout-bg: #f7f7f7;
+    /* 卡片与浮层：在白底上叠一层浅色，不用透明度 */
+    --layer: #ffffff;
+    --layer-strong: #ffffff;
+    --layer-subtle: #f2f2f2;
+
+    --flyout-bg: #fbfbfb;
     --option-selected: rgba(0, 0, 0, 0.06);
 
     --stroke: rgba(0, 0, 0, 0.08);
@@ -34,8 +36,8 @@
     --warn: #9d5d00;
     --warn-soft: rgba(157, 93, 0, 0.12);
 
-    --control: rgba(255, 255, 255, 0.72);
-    --control-hover: rgba(255, 255, 255, 0.94);
+    --control: #ffffff;
+    --control-hover: #f7f7f7;
 
     --hover: rgba(0, 0, 0, 0.035);
     --press: rgba(0, 0, 0, 0.07);
@@ -53,12 +55,13 @@
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --tint: rgba(28, 28, 28, 0.30);
-        --layer: rgba(58, 58, 58, 0.50);
-        --layer-strong: rgba(58, 58, 58, 0.78);
-        --layer-subtle: rgba(58, 58, 58, 0.32);
-        --titlebar-bg: rgba(18, 20, 24, 0.56);
-        --content-bg: rgba(44, 44, 44, 0.44);
+        --tint: #202020;
+        --shell-bg: #202020;
+        --titlebar-bg: #2a2a2a;
+        --content-bg: #232323;
+        --layer: #2c2c2c;
+        --layer-strong: #2f2f2f;
+        --layer-subtle: #333333;
         --flyout-bg: #2c2c2c;
         --option-selected: rgba(255, 255, 255, 0.08);
 
@@ -99,12 +102,13 @@
 
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --tint: rgba(28, 28, 28, 0.30);
-    --layer: rgba(58, 58, 58, 0.50);
-    --layer-strong: rgba(58, 58, 58, 0.78);
-    --layer-subtle: rgba(58, 58, 58, 0.32);
-    --titlebar-bg: rgba(18, 20, 24, 0.56);
-    --content-bg: rgba(44, 44, 44, 0.44);
+    --tint: #202020;
+    --shell-bg: #202020;
+    --titlebar-bg: #2a2a2a;
+    --content-bg: #232323;
+    --layer: #2c2c2c;
+    --layer-strong: #2f2f2f;
+    --layer-subtle: #333333;
     --flyout-bg: #2c2c2c;
     --option-selected: rgba(255, 255, 255, 0.08);
     --stroke: rgba(255, 255, 255, 0.09);
@@ -145,12 +149,10 @@ body {
     padding: 0;
     height: 100%;
     overflow: hidden;
-    background: transparent;
+    background: var(--tint);
 }
 
 body {
-    /* 四周留白：透明窗口下用这块地方画阴影 */
-    padding: 8px;
     font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", sans-serif;
     font-size: 14px;
     line-height: 1.55;
@@ -166,10 +168,7 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--tint);
-    /* 透明窗口下 DWM 不画圆角与阴影，这里自行裁切并投一层柔光 */
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--stroke);
+    background: var(--shell-bg);
 }
 
 /* ---------------------------------------------------------------- 标题栏 */
@@ -180,7 +179,8 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-left: 16px;
+    /* 与左侧导航图标左边缘对齐：导航 8px 内边距 + 12px 项内边距 = 20px */
+    padding-left: 20px;
     background: var(--titlebar-bg);
     border-bottom: 1px solid var(--stroke);
     position: relative;
@@ -208,7 +208,8 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--accent);
+    /* 品牌图标用主文字色，不用强调蓝 */
+    color: var(--text-primary);
 }
 
 .brand-icon svg {
@@ -1144,6 +1145,15 @@ fluent-textarea {
     animation: disclosure-in 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
+/* 网卡分组：第一个顶部与上方内容拉开，组之间留间距 */
+.disclosure.is-group {
+    margin-top: 18px;
+}
+
+.disclosure.is-group + .disclosure.is-group {
+    margin-top: 10px;
+}
+
 @keyframes disclosure-in {
     from {
         opacity: 0;
@@ -1230,7 +1240,8 @@ fluent-textarea {
 .toast {
     pointer-events: auto;
     display: flex;
-    align-items: flex-start;
+    /* 图标底在卡片内纵向居中，多行文字也不会显得图标偏上 */
+    align-items: center;
     gap: 12px;
     padding: 12px 16px;
     border-radius: var(--radius-card);
@@ -1271,16 +1282,16 @@ fluent-textarea {
     }
 }
 
-/* 圆形图标底：按严重级别配色 */
+/* 圆形图标底：图标统一用主文字色（黑/白），底只做淡色区分 */
 .toast-badge {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     display: grid;
     place-items: center;
     flex: 0 0 auto;
     background: var(--layer-subtle);
-    color: var(--text-secondary);
+    color: var(--text-primary);
 }
 
 .toast-badge svg {
@@ -1291,7 +1302,6 @@ fluent-textarea {
 .toast-body {
     flex: 1 1 auto;
     min-width: 0;
-    padding-top: 3px;
 }
 
 .toast-title {
@@ -1310,31 +1320,25 @@ fluent-textarea {
 
 .toast.is-success .toast-badge {
     background: var(--ok-soft);
-    color: var(--ok);
 }
 
 .toast.is-error .toast-badge {
     background: var(--bad-soft);
-    color: var(--bad);
 }
 
 .toast.is-warning .toast-badge {
     background: var(--warn-soft);
-    color: var(--warn);
 }
 
 .toast.is-info .toast-badge {
     background: var(--accent-soft);
-    color: var(--accent);
 }
 
 /* ---------------------------------------------------------------- 对话框 */
 
 .dialog-backdrop {
     position: fixed;
-    /* 与外壳圆角对齐，不要把四周的阴影留白一起压暗 */
-    inset: 8px;
-    border-radius: 8px;
+    inset: 0;
     background: rgba(0, 0, 0, 0.28);
     display: grid;
     place-items: center;
