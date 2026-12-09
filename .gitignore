@@ -6,5 +6,6 @@ build/*.png
 logs/
 .state/
 backups/
+.goals/
 *.log
 .DS_Store
