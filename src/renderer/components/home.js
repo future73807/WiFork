@@ -1,7 +1,7 @@
-// home.js - 首页：当前状态、开关按钮、生效路由
+// home.js - 首页：当前状态、合并开关、生效路由
 
 import {
-    el, icon, button, accentButton, emptyState, formatTime, relativeTime, adapterById
+    el, icon, button, accentButton, emptyState, formatTime, adapterById
 } from './ui.js';
 
 function renderStatusCard(data, handlers, options) {
@@ -11,7 +11,9 @@ function renderStatusCard(data, handlers, options) {
     const card = el('div', { class: `card status-grid${status.active ? ' is-active' : ''}` });
 
     const main = el('div', { class: 'status-main' }, [
-        el('div', { class: 'status-orb' }, [icon(status.active ? 'shield' : 'wifi', 24, { px: 24, filled: status.active })]),
+        el('div', { class: 'status-orb' }, [
+            icon(status.active ? 'shield' : 'routing', 24, { px: 24, filled: status.active })
+        ]),
         el('div', {}, [
             el('div', { class: 'status-title', text: status.active ? '分流已开启' : '分流已关闭' }),
             el('div', {
@@ -23,18 +25,22 @@ function renderStatusCard(data, handlers, options) {
         ])
     ]);
 
-    const startBtn = accentButton('开启分流', {
-        icon: 'play',
-        disabled: busy || status.active,
-        onClick: () => handlers.onStart(startBtn)
-    });
+    // 开关合并成一个按钮：按当前状态决定文案与动作
+    let toggleBtn = null;
+    toggleBtn = status.active
+        ? button('关闭分流', {
+            icon: 'stop',
+            disabled: busy,
+            onClick: () => handlers.onStop(toggleBtn)
+        })
+        : accentButton('开启分流', {
+            icon: 'play',
+            disabled: busy,
+            onClick: () => handlers.onStart(toggleBtn)
+        });
 
-    const stopBtn = button('关闭分流', {
-        icon: 'stop',
-        disabled: busy || !status.active,
-        onClick: () => handlers.onStop(stopBtn)
-    });    card.appendChild(main);
-    card.appendChild(el('div', { class: 'status-actions' }, [startBtn, stopBtn]));
+    card.appendChild(main);
+    card.appendChild(el('div', { class: 'status-actions' }, [toggleBtn]));
 
     return card;
 }
@@ -50,19 +56,18 @@ function renderMetrics(data) {
     return el('div', { class: 'metric-row' }, [
         el('div', { class: 'metric' }, [
             el('div', { class: 'metric-label', text: '生效路由' }),
-            el('div', { class: 'metric-value' }, [String(status.routes.length), el('small', { text: '条' })])
+            el('div', { class: 'metric-value' }, [String(status.routes.length), el('small', { text: '条' })]),
+            el('div', { class: 'metric-hint', text: '实际写入系统的条目，一条规则可能展开成多条' })
         ]),
         el('div', { class: 'metric' }, [
             el('div', { class: 'metric-label', text: '启用规则' }),
-            el('div', { class: 'metric-value' }, [String(status.enabledRules), el('small', { text: `共 ${status.totalRules} 条` })])
+            el('div', { class: 'metric-value' }, [String(status.enabledRules), el('small', { text: `共 ${status.totalRules} 条` })]),
+            el('div', { class: 'metric-hint', text: '规则页里勾选启用的规则数' })
         ]),
         el('div', { class: 'metric' }, [
             el('div', { class: 'metric-label', text: '目标网卡' }),
-            el('div', { class: 'metric-value', style: { 'font-size': '15px' }, text: targetNames.join('、') || '未指定' })
-        ]),
-        el('div', { class: 'metric' }, [
-            el('div', { class: 'metric-label', text: '已运行' }),
-            el('div', { class: 'metric-value', text: status.active ? (relativeTime(status.startedAt) || '刚刚') : '未开启' })
+            el('div', { class: 'metric-value', style: { 'font-size': '15px' }, text: targetNames.join('、') || '未指定' }),
+            el('div', { class: 'metric-hint', text: '规则指定的网卡' })
         ])
     ]);
 }
@@ -70,7 +75,7 @@ function renderMetrics(data) {
 function renderRoutesTable(data) {
     const status = data.status;
     if (!status.active || status.routes.length === 0) {
-        return emptyState('暂无生效路由', '点击「开启分流」后，这里会列出实际写入系统的每条明细路由', 'shield');
+        return emptyState('暂无生效路由', '点击「开启分流」后，这里会列出实际写入系统的每条明细路由', 'routing');
     }
 
     const rows = status.routes.map((item) => {

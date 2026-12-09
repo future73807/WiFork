@@ -15,6 +15,8 @@ function renderBackups(root, data, handlers, options) {
     root.innerHTML = '';
 
     root.appendChild(el('div', { class: 'row', style: { 'margin-bottom': '12px' } }, [
+        el('div', { class: 'tiny', text: `共 ${data.backups.length} 个备份` }),
+        el('div', { class: 'spacer' }),
         accentButton('立即备份', {
             icon: 'save',
             disabled: opts.busy === true,
@@ -25,9 +27,7 @@ function renderBackups(root, data, handlers, options) {
             icon: 'folder',
             disabled: opts.busy === true,
             onClick: () => handlers.onOpenFolder()
-        }),
-        el('div', { class: 'spacer' }),
-        el('div', { class: 'tiny', text: `共 ${data.backups.length} 个备份` })
+        })
     ]));
 
     if (data.backups.length === 0) {
@@ -47,6 +47,7 @@ function renderBackups(root, data, handlers, options) {
         el('td', { class: 'col-actions' }, [
             button('恢复', {
                 appearance: 'outline',
+                size: 'small',
                 disabled: opts.busy === true,
                 onClick: () => handlers.onRestore(item)
             })

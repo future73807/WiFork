@@ -44,6 +44,9 @@
         --danger-soft: #3b2125;
         --warning: #fce100;
         --warning-soft: #3a3218;
+        --fill-control: #323232;
+        --fill-control-hover: #3a3a3a;
+        --stroke-focus: #5a5a5a;
         --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 1px rgba(0, 0, 0, 0.5);
         --shadow-flyout: 0 8px 28px rgba(0, 0, 0, 0.6);
     }
@@ -91,6 +94,9 @@
     --warning-soft: #fdf4e7;
     --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 0 1px rgba(0, 0, 0, 0.08);
     --shadow-flyout: 0 8px 28px rgba(0, 0, 0, 0.16);
+    --fill-control: #fdfdfd;
+    --fill-control-hover: #f7f7f7;
+    --stroke-focus: #b3b3b3;
 }
 
 * {
@@ -121,6 +127,21 @@ body {
     flex-direction: column;
     background: var(--bg-canvas);
     overflow: hidden;
+    position: relative;
+}
+
+/* Mica 材质：大范围柔光叠层，带轻微模糊 */
+.app-shell::before {
+    content: "";
+    position: absolute;
+    inset: -80px;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(38% 30% at 12% 4%, rgba(15, 108, 189, 0.20), transparent 70%),
+        radial-gradient(32% 26% at 88% 10%, rgba(0, 168, 150, 0.16), transparent 68%),
+        radial-gradient(40% 30% at 60% 96%, rgba(120, 90, 200, 0.12), transparent 70%);
+    filter: blur(40px);
 }
 
 /* ---------------------------------------------------------------- 标题栏 */
@@ -132,6 +153,8 @@ body {
     align-items: center;
     justify-content: space-between;
     padding-left: 16px;
+    position: relative;
+    z-index: 5;
 }
 
 .titlebar-drag {
@@ -196,6 +219,36 @@ body {
     color: var(--warning);
 }
 
+/* 权限胶囊：合并管理员铭牌与盾牌 */
+.perm-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: default;
+    position: relative;
+}
+
+.perm-chip::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.perm-chip.is-missing {
+    background: var(--danger-soft);
+    color: var(--danger);
+    cursor: pointer;
+}
+
 .caption-btn {
     width: 46px;
     height: var(--titlebar-h);
@@ -248,6 +301,8 @@ body {
     flex: 1 1 auto;
     display: flex;
     min-height: 0;
+    position: relative;
+    z-index: 1;
 }
 
 .nav {
@@ -398,14 +453,26 @@ body {
     color: var(--text-secondary);
 }
 
-/* ---------------------------------------------------------------- 卡片 */
+/* 卡片与浮层悬浮在材质之上 */
+.content {
+    position: relative;
+    z-index: 2;
+}
 
 .card {
+    backdrop-filter: blur(12px);
     background: var(--bg-surface);
     border: 1px solid var(--stroke);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
     padding: 16px 20px;
+}
+
+.metric,
+.table-wrap,
+.rule-row,
+.adapter-card {
+    backdrop-filter: blur(12px);
 }
 
 .card + .card {
@@ -549,6 +616,58 @@ body {
     opacity: 0.62;
 }
 
+/* 弹窗宽幅 */
+.dialog.is-wide {
+    width: 720px;
+}
+
+.form-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* 网卡分组 */
+.adapter-group {
+    margin-top: 12px;
+}
+
+.adapter-group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.adapter-group-count {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-tertiary);
+}
+
+.adapter-virtual {
+    margin-top: 12px;
+}
+
+.adapter-head fluent-button {
+    margin-left: auto;
+}
+
+.metric-hint {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+.rule-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
 .rule-targets {
     display: flex;
     flex-wrap: wrap;
@@ -688,29 +807,48 @@ body {
 }
 
 /* 原生下拉与多行文本：套用 Fluent 外观，宽度绝对可控 */
+/* 原生下拉：套用 Fluent 外观，高度与按钮、输入框统一为 32 */
 .native-select {
     width: 100%;
     height: 32px;
-    padding: 0 30px 0 10px;
+    padding: 0 32px 0 10px;
     font: inherit;
     font-size: 14px;
+    line-height: 30px;
     color: var(--text-primary);
-    background-color: var(--bg-surface);
-    border: 1px solid var(--stroke);
-    border-bottom: 1px solid var(--text-tertiary);
+    background-color: var(--fill-control);
+    border: 1px solid var(--stroke-strong);
     border-radius: var(--radius-control);
     outline: none;
     appearance: none;
-    background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%), linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
-    background-position: calc(100% - 16px) 14px, calc(100% - 11px) 14px;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
     box-sizing: border-box;
+    cursor: default;
+    transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+/* 下拉箭头用背景图绘制，尺寸与字体视觉中心对齐 */
+.native-select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M4.5 6.5 8 10l3.5-3.5' fill='none' stroke='%23616161' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-position: right 9px center;
+    background-size: 16px 16px;
+    background-repeat: no-repeat;
+}
+
+.native-select:hover {
+    background-color: var(--fill-control-hover);
+    border-color: var(--stroke-focus);
 }
 
 .native-select:focus {
-    border-bottom: 2px solid var(--accent);
-    padding-bottom: 0;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.native-select option {
+    font-size: 14px;
+    padding: 8px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
 }
 
 .native-textarea {
@@ -742,6 +880,37 @@ body {
     min-width: 0;
     box-sizing: border-box;
     display: block;
+}
+
+/* 原生单行输入：高度与按钮、下拉统一为 32 */
+.native-input {
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text-primary);
+    background-color: var(--fill-control);
+    border: 1px solid var(--stroke-strong);
+    border-radius: var(--radius-control);
+    outline: none;
+    box-sizing: border-box;
+    user-select: text;
+    transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.native-input::placeholder {
+    color: var(--text-tertiary);
+}
+
+.native-input:hover {
+    background-color: var(--fill-control-hover);
+    border-color: var(--stroke-focus);
+}
+
+.native-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
 }
 
 .form-actions {
@@ -805,6 +974,16 @@ body {
     min-width: 0;
 }
 
+.adapter-head fluent-button {
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.adapter-name-box {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
 .adapter-icon {
     width: 30px;
     height: 30px;
@@ -824,6 +1003,10 @@ body {
 .adapter-name-box {
     min-width: 0;
     flex: 1 1 auto;
+}
+
+.adapter-head fluent-button {
+    margin-left: auto;
 }
 
 .adapter-name {
@@ -868,7 +1051,13 @@ body {
 .tag-row {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
+}
+
+.tag-row fluent-button {
+    margin-left: auto;
+    white-space: nowrap;
 }
 
 .tag {
@@ -937,7 +1126,8 @@ body {
 }
 
 .table .col-actions {
-    text-align: right;
+    text-align: left;
+    width: 96px;
 }
 
 .mono {
@@ -1084,6 +1274,8 @@ body {
 .dialog {
     width: 440px;
     max-width: calc(100vw - 48px);
+    max-height: 88vh;
+    overflow-y: auto;
     background: var(--bg-surface);
     border: 1px solid var(--stroke);
     border-radius: 8px;
@@ -1102,10 +1294,14 @@ body {
     color: var(--text-secondary);
     line-height: 1.6;
     user-select: text;
-    max-height: 50vh;
-    overflow-y: auto;
     white-space: pre-wrap;
     word-break: break-word;
+}
+
+/* 弹窗内容为表单时不套用文本段落样式 */
+.dialog-body:has(.form-body) {
+    white-space: normal;
+    color: var(--text-primary);
 }
 
 .dialog-actions {
@@ -1175,6 +1371,17 @@ body {
     gap: 6px 12px;
     font-size: 13px;
     align-items: center;
+}
+
+/* 关于区：行距更宽松 */
+.kv.is-roomy {
+    gap: 16px 24px;
+}
+
+.kv.is-roomy dt,
+.kv.is-roomy dd {
+    font-size: 13px;
+    line-height: 1.7;
 }
 
 .kv dt {

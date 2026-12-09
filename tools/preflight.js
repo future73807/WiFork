@@ -198,14 +198,16 @@ function checkRenderer() {
         if (!uiText.includes("../vendor/fluent.js")) {
             fail('ui.js 未引入打包后的 Fluent 组件');
         }
-        // 按钮与开关使用 Fluent 组件；下拉与多行文本使用原生元素以稳定宽度
-        for (const tag of ['fluent-button', 'fluent-switch', 'fluent-text-input']) {
+        // 按钮与开关使用 Fluent 组件；输入框、下拉、多行文本使用原生元素以稳定尺寸
+        for (const tag of ['fluent-button', 'fluent-switch']) {
             if (!uiText.includes(`'${tag}'`)) {
                 fail(`ui.js 未封装 Fluent 组件：${tag}`);
             }
         }
-        if (!uiText.includes('native-select') || !uiText.includes('native-textarea')) {
-            fail('ui.js 缺少原生下拉 / 多行文本的样式类');
+        for (const cls of ['native-input', 'native-select', 'native-textarea']) {
+            if (!uiText.includes(cls)) {
+                fail(`ui.js 缺少原生控件样式类：${cls}`);
+            }
         }
     }
 

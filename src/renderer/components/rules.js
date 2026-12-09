@@ -1,5 +1,5 @@
-// rules.js - 规则与网卡页：规则列表 + 内联网卡面板 + 新增编辑表单
-// 规则行按「目标 -> 网卡」两列布局，一眼看懂流量往哪走
+// rules.js - 规则与网卡页：规则列表 + 网卡分组 + 弹窗表单
+// 规则行按「目标 -> 网卡」两列布局，表单走弹窗，网卡按物理/虚拟分组折叠
 
 import {
     el, icon, button, accentButton, textInput, textArea, select, toggleSwitch,
@@ -13,8 +13,8 @@ const TYPE_OPTIONS = [
 ];
 
 const TYPE_HINTS = {
-    ip: '填 1.2.3.4 或 1.2.3.4:8080。端口只用于连通性校验，分流按 IP 生效',
-    cidr: '填 1.2.3.0/24 这样的网段，会覆盖该段全部地址',
+    ip: '填 198.51.100.10 或 198.51.100.10:8080。端口只用于连通性校验，分流按 IP 生效',
+    cidr: '填 198.51.100.0/24 这样的网段，会覆盖该段全部地址',
     domain: '每次开启时解析成 IPv4。服务端换 IP 后需重新开关'
 };
 
@@ -60,8 +60,7 @@ function parseTargets(text) {
         if (isValidIpv4(host)) { continue; }
         const cidrMatch = CIDR.exec(host);
         if (cidrMatch) {
-            const mask = Number(cidrMatch[2]);
-            if (mask > 32) { return { ok: false, error: `掩码不合法：${item}`, targets: [] }; }
+            if (Number(cidrMatch[2]) > 32) { return { ok: false, error: `掩码不合法：${item}`, targets: [] }; }
             continue;
         }
         if (DOMAIN.test(host)) { continue; }
@@ -88,14 +87,12 @@ function renderRuleRow(rule, adapters, handlers, options) {
 
     const row = el('div', { class: `rule-row${rule.enabled ? '' : ' is-off'}` });
 
-    // 左：启用开关
     row.appendChild(toggleSwitch({
         checked: rule.enabled,
         disabled: busy,
         onChange: (next) => handlers.onToggle(rule, next)
     }));
 
-    // 中：名称 + 目标
     const targetBox = el('div', {}, [
         el('div', { class: 'rule-name-line', text: rule.name }),
         el('div', { class: 'rule-targets' }, rule.targets.map((target) =>
@@ -107,7 +104,6 @@ function renderRuleRow(rule, adapters, handlers, options) {
     }
     row.appendChild(targetBox);
 
-    // 右：目标网卡
     const adapterBox = el('div', { class: 'rule-adapter' }, [
         el('div', { class: 'rule-adapter-name', text: adapter ? adapter.name : (rule.adapterName || '未指定') })
     ]);
@@ -118,20 +114,23 @@ function renderRuleRow(rule, adapters, handlers, options) {
         adapterBox.appendChild(el('span', { class: 'tag tag-bad', text: '网卡未连接' }));
     }
     else if (adapter) {
-        const gateway = rule.nextHop || (adapter.gateways[0] || '无网关');
-        adapterBox.appendChild(el('div', { class: 'rule-adapter-detail', text: `下一跳 ${gateway}` }));
+        adapterBox.appendChild(el('div', {
+            class: 'rule-adapter-detail',
+            text: `下一跳 ${rule.nextHop || adapter.gateways[0] || '无网关'}`
+        }));
     }
     row.appendChild(adapterBox);
 
-    // 操作
     row.appendChild(el('div', { class: 'rule-tools' }, [
         button('编辑', {
             appearance: 'outline',
+            size: 'small',
             disabled: busy,
             onClick: () => handlers.onEdit(rule)
         }),
         button('删除', {
             appearance: 'outline',
+            size: 'small',
             disabled: busy,
             onClick: () => handlers.onDelete(rule)
         })
@@ -140,23 +139,31 @@ function renderRuleRow(rule, adapters, handlers, options) {
     return row;
 }
 
-/* ---------------------------------------------------------------- 表单 */
+/* ---------------------------------------------------------------- 弹窗表单 */
 
+// 弹窗内的表单：由 app.js 的对话框承载，这里只产出内容与动作
 function renderRuleForm(adapters, draft, handlers) {
     const state = draft || { type: 'ip', targets: [], enabled: true, metric: 1 };
 
-    const form = el('div', { class: 'form-card' });
+    const values = {
+        name: state.name || '',
+        targets: (state.targets || []).join('\n'),
+        port: state.port ? String(state.port) : '',
+        metric: String(state.metric || 1),
+        note: state.note || ''
+    };
+
+    const body = el('div', { class: 'form-body' });
 
     const nameInput = textInput({
-        value: state.name || '',
+        value: values.name,
         placeholder: '例如：生产环境',
-        style: 'width:100%'
+        onInput: (event) => { values.name = event.target.value; }
     });
 
     const typeSelect = select({
         items: TYPE_OPTIONS,
         value: state.type || 'ip',
-        style: 'width:100%',
         onChange: () => {
             typeHint.textContent = TYPE_HINTS[typeSelect.value] || '';
             validate();
@@ -164,9 +171,10 @@ function renderRuleForm(adapters, draft, handlers) {
     });
 
     const targetsArea = textArea({
-        value: (state.targets || []).join('\n'),
-        placeholder: '每行一个，也可用空格或逗号分隔\n198.51.100.10\n198.51.100.10:8080',
-        style: 'width:100%;min-height:84px'
+        value: values.targets,
+        placeholder: '每行一个，也可用空格或逗号分隔\n198.51.100.10\n198.51.100.11:8080',
+        rows: 3,
+        onInput: (event) => { values.targets = event.target.value; validate(); }
     });
 
     const typeHint = el('div', { class: 'field-hint', text: TYPE_HINTS[state.type || 'ip'] });
@@ -180,96 +188,37 @@ function renderRuleForm(adapters, draft, handlers) {
             value: String(adapter.index),
             label: `${adapter.name}（${adapter.kindLabel}${adapter.gateways.length > 0 ? ' / ' + adapter.gateways[0] : ''}）`
         }))),
-        value: state.adapterIndex ? String(state.adapterIndex) : '',
-        style: 'width:100%'
+        value: state.adapterIndex ? String(state.adapterIndex) : ''
     });
 
     const portInput = textInput({
-        value: state.port ? String(state.port) : '',
-        placeholder: '可选，用于校验连通性',
+        value: values.port,
+        placeholder: '可选',
         type: 'number',
-        style: 'width:100%'
+        onInput: (event) => { values.port = event.target.value; }
     });
 
     const metricInput = textInput({
-        value: String(state.metric || 1),
+        value: values.metric,
         type: 'number',
-        style: 'width:100%'
+        onInput: (event) => { values.metric = event.target.value; }
     });
 
     const noteInput = textInput({
-        value: state.note || '',
+        value: values.note,
         placeholder: '可选',
-        style: 'width:100%'
+        onInput: (event) => { values.note = event.target.value; }
     });
 
     const enabledSwitch = toggleSwitch({ checked: state.enabled !== false, label: '启用' });
 
     const validate = () => {
-        const result = parseTargets(targetsArea.value);
-        if (result.error) {
-            errorNode.textContent = result.error;
-            return false;
-        }
-        errorNode.textContent = '';
+        const result = parseTargets(values.targets);
+        errorNode.textContent = result.error || '';
         return result.ok;
     };
 
-    targetsArea.addEventListener('input', validate);
-
-    const saveBtn = accentButton('保存', {
-        icon: 'save',
-        onClick: async () => {
-            const parsed = parseTargets(targetsArea.value);
-            if (!parsed.ok) {
-                errorNode.textContent = parsed.error || '至少填一个目标';
-                return;
-            }
-
-            const adapterIndex = Number(adapterSelect.value);
-            if (!adapterIndex) {
-                errorNode.textContent = '请选择目标网卡';
-                return;
-            }
-
-            const port = Number(portInput.value);
-            if (portInput.value && (port < 1 || port > 65535)) {
-                errorNode.textContent = '端口需在 1 到 65535 之间';
-                return;
-            }
-
-            const adapter = adapterById(adapters, adapterIndex);
-            saveBtn.setLoading(true, '保存中');
-            try {
-                await handlers.onSave({
-                    id: state.id || '',
-                    name: nameInput.value.trim() || parsed.targets[0],
-                    enabled: enabledSwitch.checked !== false,
-                    type: typeSelect.value,
-                    targets: parsed.targets,
-                    port: Number.isFinite(port) && port > 0 ? port : 0,
-                    adapterIndex,
-                    adapterName: adapter ? adapter.name : '',
-                    nextHop: adapter && adapter.gateways.length > 0 ? adapter.gateways[0] : '',
-                    metric: Number(metricInput.value) > 0 ? Number(metricInput.value) : 1,
-                    note: noteInput.value.trim()
-                });
-            }
-            finally {
-                saveBtn.setLoading(false);
-            }
-        }
-    });
-
-    form.appendChild(el('div', { class: 'card-head' }, [
-        el('div', {}, [
-            el('div', { class: 'card-title', text: state.id ? '编辑规则' : '新增规则' }),
-            el('div', { class: 'card-sub', text: '左侧填目标，右侧选目标网卡' })
-        ]),
-        el('div', { class: 'row' }, [enabledSwitch])
-    ]));
-
-    form.appendChild(el('div', { class: 'form-grid' }, [
+    body.appendChild(el('div', { class: 'form-grid' }, [
         el('div', { class: 'field' }, [
             el('label', { class: 'field-label', text: '规则名称' }),
             nameInput
@@ -305,15 +254,49 @@ function renderRuleForm(adapters, draft, handlers) {
         ])
     ]));
 
-    form.appendChild(el('div', { class: 'form-actions' }, [
-        button('取消', { onClick: () => handlers.onCancel() }),
-        saveBtn
-    ]));
+    // 提交：返回规则对象或错误
+    const submit = () => {
+        const parsed = parseTargets(values.targets);
+        if (!parsed.ok) {
+            errorNode.textContent = parsed.error || '至少填一个目标';
+            return { ok: false };
+        }
 
-    return form;
+        const adapterIndex = Number(adapterSelect.value);
+        if (!adapterIndex) {
+            errorNode.textContent = '请选择目标网卡';
+            return { ok: false };
+        }
+
+        const port = Number(values.port);
+        if (values.port && (port < 1 || port > 65535)) {
+            errorNode.textContent = '端口需在 1 到 65535 之间';
+            return { ok: false };
+        }
+
+        const adapter = adapterById(adapters, adapterIndex);
+        return {
+            ok: true,
+            rule: {
+                id: state.id || '',
+                name: String(values.name || '').trim() || parsed.targets[0],
+                enabled: enabledSwitch.checked !== false,
+                type: typeSelect.value,
+                targets: parsed.targets,
+                port: Number.isFinite(port) && port > 0 ? port : 0,
+                adapterIndex,
+                adapterName: adapter ? adapter.name : '',
+                nextHop: adapter && adapter.gateways.length > 0 ? adapter.gateways[0] : '',
+                metric: Number(values.metric) > 0 ? Number(values.metric) : 1,
+                note: String(values.note || '').trim()
+            }
+        };
+    };
+
+    return { node: body, submit, enabledSwitch, isEditing: Boolean(state.id) };
 }
 
-/* ---------------------------------------------------------------- 网卡面板 */
+/* ---------------------------------------------------------------- 网卡 */
 
 function renderAdapterCard(adapter, usedIndexes, handlers) {
     const isUsed = usedIndexes.has(adapter.index);
@@ -322,6 +305,7 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
         class: `adapter-card${adapter.isUp ? ' is-up' : ''}${isUsed ? ' is-used' : ''}`
     });
 
+    // 标题行：图标 + 名称 + 描述
     card.appendChild(el('div', { class: 'adapter-head' }, [
         el('div', { class: 'adapter-icon' }, [icon(adapterIconName(adapter), 17)]),
         el('div', { class: 'adapter-name-box' }, [
@@ -329,6 +313,24 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
             el('div', { class: 'adapter-desc', title: adapter.description, text: adapter.description || '无描述' })
         ])
     ]));
+
+    // 铭牌行：状态、类型、在用标记，末尾跟一个小巧的新建入口
+    const tagRow = el('div', { class: 'tag-row' }, [
+        el('span', { class: `tag${adapter.isUp ? ' tag-ok' : ''}`, text: adapter.isUp ? '已连接' : adapter.status }),
+        el('span', { class: 'tag', text: adapter.kindLabel }),
+        isUsed ? el('span', { class: 'tag tag-accent', text: '规则在用' }) : null
+    ]);
+
+    if (adapter.usable && typeof handlers.onUse === 'function') {
+        tagRow.appendChild(button('用它新建规则', {
+            appearance: 'subtle',
+            size: 'small',
+            title: `用 ${adapter.name} 新建规则`,
+            onClick: () => handlers.onUse(adapter)
+        }));
+    }
+
+    card.appendChild(tagRow);
 
     card.appendChild(el('div', { class: 'adapter-stats' }, [
         el('div', { class: 'adapter-stat' }, [
@@ -349,27 +351,24 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
         ])
     ]));
 
-    const tags = el('div', { class: 'tag-row' }, [
-        el('span', { class: `tag${adapter.isUp ? ' tag-ok' : ''}`, text: adapter.isUp ? '已连接' : adapter.status }),
-        el('span', { class: 'tag', text: adapter.kindLabel }),
-        isUsed ? el('span', { class: 'tag tag-accent', text: '规则在用' }) : null
-    ]);
-    card.appendChild(tags);
-
-    if (handler_use_available(adapter, handlers)) {
-        card.appendChild(el('div', { class: 'row', style: { 'margin-top': '2px' } }, [
-            button('用它新建规则', {
-                appearance: 'outline',
-                onClick: () => handlers.onUse(adapter)
-            })
-        ]));
-    }
-
     return card;
 }
 
-function handler_use_available(adapter, handlers) {
-    return Boolean(handlers && typeof handlers.onUse === 'function' && adapter.usable);
+function renderAdapterGroup(title, items, usedIndexes, handlers) {
+    if (items.length === 0) { return null; }
+
+    const grid = el('div', { class: 'adapter-grid' });
+    for (const adapter of items) {
+        grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
+    }
+
+    return el('div', { class: 'adapter-group' }, [
+        el('div', { class: 'adapter-group-title' }, [
+            el('span', { text: title }),
+            el('span', { class: 'adapter-group-count', text: `${items.length} 张` })
+        ]),
+        grid
+    ]);
 }
 
 /* ---------------------------------------------------------------- 页面 */
@@ -381,8 +380,7 @@ function renderRules(root, data, handlers, options) {
     const ruleCount = data.rules.length;
     const enabledCount = data.rules.filter((item) => item.enabled).length;
 
-    // 顶部工具栏
-    root.appendChild(el('div', { class: 'row', style: { 'margin-bottom': '12px' } }, [
+    root.appendChild(el('div', { class: 'rule-toolbar' }, [
         accentButton('新增规则', {
             icon: 'add',
             disabled: opts.busy === true,
@@ -392,12 +390,6 @@ function renderRules(root, data, handlers, options) {
         el('div', { class: 'tiny', text: `共 ${ruleCount} 条规则，启用 ${enabledCount} 条` })
     ]));
 
-    // 表单
-    if (opts.editing && opts.draft) {
-        root.appendChild(renderRuleForm(data.adapters, opts.draft, handlers));
-    }
-
-    // 规则列表
     if (ruleCount === 0) {
         root.appendChild(emptyState(
             '还没有规则',
@@ -413,36 +405,30 @@ function renderRules(root, data, handlers, options) {
         root.appendChild(list);
     }
 
-    // 网卡面板
+    // 网卡：物理优先直接展示，虚拟折叠
     const usedIndexes = new Set(data.rules.map((item) => item.adapterIndex).filter(Boolean));
     const physical = data.adapters.filter((item) => item.category === 'physical');
     const virtual = data.adapters.filter((item) => item.category !== 'physical');
 
-    root.appendChild(el('div', { class: 'section-label' }, [
-        el('span', { text: `本机网卡（物理 ${physical.length} 张，虚拟 ${virtual.length} 张）` })
-    ]));
+    root.appendChild(el('div', { class: 'section-label is-spaced', text: `本机网卡（物理 ${physical.length} 张，虚拟 ${virtual.length} 张）` }));
 
-    const grid = el('div', { class: 'adapter-grid' });
-    for (const adapter of physical) {
-        grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
+    const physicalGroup = renderAdapterGroup('物理网卡', physical, usedIndexes, handlers);
+    if (physicalGroup) { root.appendChild(physicalGroup); }
+    else {
+        root.appendChild(emptyState('没有物理网卡', '请确认网卡驱动正常', 'plug'));
     }
-    root.appendChild(grid);
 
     if (virtual.length > 0) {
-        const details = el('details', { style: { 'margin-top': '12px' } }, [
-            el('summary', {
-                class: 'tiny',
-                style: { cursor: 'default', 'padding': '6px 0' },
-                text: `展开查看 ${virtual.length} 张虚拟 / 系统网卡`
-            })
+        const details = el('details', { class: 'adapter-virtual' }, [
+            el('summary', { text: `虚拟 / 系统网卡（${virtual.length} 张）` })
         ]);
-        const virtualGrid = el('div', { class: 'adapter-grid', style: { 'margin-top': '8px' } });
+        const grid = el('div', { class: 'adapter-grid', style: { 'margin-top': '10px' } });
         for (const adapter of virtual) {
-            virtualGrid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
+            grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
         }
-        details.appendChild(virtualGrid);
+        details.appendChild(grid);
         root.appendChild(details);
     }
 }
 
-export { renderRules, parseTargets };
+export { renderRules, renderRuleForm, parseTargets };

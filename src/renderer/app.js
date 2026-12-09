@@ -1,12 +1,12 @@
 // app.js - 渲染进程主逻辑：页面切换、数据加载、动作编排
 
-import { el, toast, confirmDialog, initDialog, applyFluentTheme, icon } from './components/ui.js';
+import { el, toast, confirmDialog, showDialog, initDialog, applyFluentTheme, icon } from './components/ui.js';
 import { renderHome } from './components/home.js';
-import { renderRules } from './components/rules.js';
+import { renderRules, renderRuleForm } from './components/rules.js';
 import { renderBackups } from './components/backups.js';
 import { renderAbout } from './components/about.js';
 
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 
 const api = window.wifork;
 
@@ -21,9 +21,10 @@ const state = {
     backups: [],
     isAdmin: false,
     log: [],
+    logLines: 200,
     editingRuleId: null,
     draft: null
-};
+};;
 
 const pageRoots = {
     home: document.getElementById('homeRoot'),
@@ -67,14 +68,18 @@ async function loadAll() {
 /* ---------------------------------------------------------------- 顶栏 */
 
 function updateTitlebar() {
-    const chip = document.getElementById('adminChip');
-    const restart = document.getElementById('btnRestartAdmin');
+    const chip = document.getElementById('permChip');
     const brandSub = document.getElementById('brandSub');
 
-    chip.hidden = false;
-    chip.textContent = state.isAdmin ? '管理员' : '非管理员';
-    chip.classList.toggle('is-missing', !state.isAdmin);
-    restart.hidden = state.isAdmin;
+    if (chip) {
+        chip.hidden = false;
+        chip.textContent = state.isAdmin ? '管理员' : '重新授权';
+        chip.classList.toggle('is-missing', !state.isAdmin);
+        chip.title = state.isAdmin
+            ? '当前以管理员权限运行，可以正常开关分流'
+            : '当前不是管理员权限，点此重启并授予管理员权限';
+        chip.onclick = state.isAdmin ? null : () => aboutHandlers.onRelaunchAdmin();
+    }
 
     brandSub.textContent = state.status.active
         ? `分流中 / ${state.status.routes.length} 条路由`
@@ -110,9 +115,7 @@ function rerender() {
             rules: state.rules,
             adapters: state.adapters
         }, rulesHandlers, {
-            busy: state.busy,
-            editing: state.draft !== null,
-            draft: state.draft
+            busy: state.busy
         });
     }
     else if (state.page === 'backups') {
@@ -123,6 +126,7 @@ function rerender() {
             settings: state.settings,
             isAdmin: state.isAdmin,
             log: state.log,
+            logLines: state.logLines,
             meta: api.meta,
             version: APP_VERSION
         }, aboutHandlers, { busy: state.busy });
@@ -267,45 +271,11 @@ async function persistRules(successMessage) {
 
 const rulesHandlers = {
     onCreate() {
-        state.editingRuleId = null;
-        state.draft = newDraft();
-        rerender();
+        openRuleDialog(null);
     },
 
     onEdit(rule) {
-        state.editingRuleId = rule.id;
-        state.draft = Object.assign({}, rule);
-        rerender();
-    },
-
-    onCancel() {
-        state.editingRuleId = null;
-        state.draft = null;
-        rerender();
-    },
-
-    async onSave(payload) {
-        try {
-            if (state.editingRuleId) {
-                const index = state.rules.findIndex((item) => item.id === state.editingRuleId);
-                if (index >= 0) {
-                    state.rules[index] = Object.assign({}, payload, { id: state.editingRuleId });
-                }
-                await persistRules('规则已更新');
-            }
-            else {
-                state.rules.push(Object.assign({}, payload, { id: makeId() }));
-                await persistRules('规则已新增');
-            }
-
-            state.editingRuleId = null;
-            state.draft = null;
-            await loadAll();
-            rerender();
-        }
-        catch (err) {
-            reportError(err);
-        }
+        openRuleDialog(rule);
     },
 
     async onToggle(rule, next) {
@@ -345,11 +315,60 @@ const rulesHandlers = {
     },
 
     onUse(adapter) {
-        state.editingRuleId = null;
-        state.draft = newDraft({ adapterIndex: adapter.index, adapterName: adapter.name });
-        rerender();
+        openRuleDialog(null, { adapterIndex: adapter.index, adapterName: adapter.name });
     }
 };
+
+// 规则弹窗：新增与编辑共用一个表单，提交后写回配置
+async function openRuleDialog(rule, overrides) {
+    const draft = rule
+        ? Object.assign({}, rule)
+        : Object.assign(newDraft(), overrides || {});
+
+    const form = renderRuleForm(state.adapters, draft, rulesHandlers);
+    let submitted = null;
+
+    const result = await showDialog({
+        title: rule ? '编辑规则' : '新增规则',
+        body: form.node,
+        wide: true,
+        buttons: [
+            { label: '取消', value: false },
+            {
+                label: '保存',
+                accent: true,
+                value: true,
+                onClick: () => {
+                    const outcome = form.submit();
+                    if (!outcome.ok) { return false; }
+                    submitted = outcome.rule;
+                    return true;
+                }
+            }
+        ]
+    });
+
+    if (!submitted) { return; }
+
+    try {
+        if (rule) {
+            const index = state.rules.findIndex((item) => item.id === rule.id);
+            if (index >= 0) {
+                state.rules[index] = Object.assign({}, submitted, { id: rule.id });
+            }
+            await persistRules('规则已更新');
+        }
+        else {
+            state.rules.push(Object.assign({}, submitted, { id: makeId() }));
+            await persistRules('规则已新增');
+        }
+        await loadAll();
+    }
+    catch (err) {
+        reportError(err);
+    }
+    rerender();
+}
 
 /* ---------------------------------------------------------------- 备份动作 */
 
@@ -430,11 +449,20 @@ const aboutHandlers = {
     },
 
     async onRefreshLog() {
-        const result = await api.app.getLog(200);
+        const result = await api.app.getLog(state.logLines);
         if (result.ok) {
             state.log = result.data || [];
             rerender();
         }
+    },
+
+    async onChangeLogLines(lines) {
+        state.logLines = Number(lines) > 0 ? Number(lines) : 200;
+        const result = await api.app.getLog(state.logLines);
+        if (result.ok) {
+            state.log = result.data || [];
+        }
+        rerender();
     }
 };
 
@@ -460,8 +488,6 @@ function applyTheme() {
 
 function switchPage(page) {
     state.page = page;
-    state.draft = null;
-    state.editingRuleId = null;
 
     for (const navButton of document.querySelectorAll('.nav-item[data-page]')) {
         navButton.classList.toggle('is-active', navButton.dataset.page === page);
@@ -479,7 +505,6 @@ function initNav() {
     for (const navButton of document.querySelectorAll('.nav-item[data-page]')) {
         navButton.addEventListener('click', () => switchPage(navButton.dataset.page));
     }
-    document.getElementById('btnEmergency').addEventListener('click', () => homeHandlers.onEmergency());
 }
 
 /* ---------------------------------------------------------------- 标题栏 */
@@ -488,7 +513,6 @@ function initTitlebar() {
     document.getElementById('btnMinimize').addEventListener('click', () => api.window.minimize());
     document.getElementById('btnMaximize').addEventListener('click', () => api.window.maximize());
     document.getElementById('btnClose').addEventListener('click', () => api.window.close());
-    document.getElementById('btnRestartAdmin').addEventListener('click', () => aboutHandlers.onRelaunchAdmin());
 }
 
 /* ---------------------------------------------------------------- 图标注入 */

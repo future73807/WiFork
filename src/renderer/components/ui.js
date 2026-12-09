@@ -227,13 +227,15 @@ function select(options) {
 }
 
 // 单行输入保持 Fluent 组件，表现稳定
+// 单行输入：Fluent 的 text-input 自带较高内边距，高度与其他控件不齐，改用原生元素套样式
 function textInput(options) {
     const opts = options || {};
-    const node = fluent('fluent-text-input', {});
-    node.style.cssText = 'width:100%;max-width:100%;min-width:0;box-sizing:border-box;display:block';
-    if (opts.placeholder) { node.setAttribute('placeholder', opts.placeholder); }
-    if (opts.type) { node.setAttribute('type', opts.type); }
-    if (opts.value) { node.value = opts.value; }
+    const node = el('input', {
+        class: 'native-input',
+        type: opts.type || 'text',
+        placeholder: opts.placeholder || ''
+    });
+    if (opts.value !== undefined && opts.value !== null) { node.value = String(opts.value); }
     if (typeof opts.onInput === 'function') { node.addEventListener('input', opts.onInput); }
     if (typeof opts.onChange === 'function') { node.addEventListener('change', opts.onChange); }
     return node;
@@ -307,15 +309,34 @@ function showDialog(options) {
     const actionsNode = document.getElementById('dialogActions');
 
     titleNode.textContent = opts.title || '';
-    bodyNode.textContent = typeof opts.body === 'string' ? opts.body : '';
+    bodyNode.textContent = '';
+
+    if (typeof opts.body === 'string') {
+        bodyNode.textContent = opts.body;
+    }
+    else if (opts.body && opts.body.nodeType === 1) {
+        bodyNode.appendChild(opts.body);
+    }
+
+    backdrop.classList.toggle('is-wide', Boolean(opts.wide));
+    const dialogNode = document.getElementById('dialog');
+    if (dialogNode) { dialogNode.classList.toggle('is-wide', Boolean(opts.wide)); }
     actionsNode.innerHTML = '';
 
     const buttons = Array.isArray(opts.buttons) ? opts.buttons : [{ label: '知道了', value: true, accent: true }];
     for (const item of buttons) {
-        actionsNode.appendChild(button(item.label, {
-            appearance: item.accent ? 'primary' : 'secondary',
-            onClick: () => closeDialog(item.value)
-        }));
+        const btn = button(item.label, {
+            appearance: item.accent ? 'primary' : 'outline',
+            onClick: () => {
+                // 若按钮自带动作，先执行，返回 false 则不关闭
+                if (typeof item.onClick === 'function') {
+                    const keepOpen = item.onClick() === false;
+                    if (keepOpen) { return; }
+                }
+                closeDialog(item.value);
+            }
+        });
+        actionsNode.appendChild(btn);
     }
 
     backdrop.hidden = false;

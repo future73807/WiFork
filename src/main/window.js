@@ -2,10 +2,25 @@
 // 无边框自绘标题栏，深色偏好交由 CSS 的 prefers-color-scheme 处理
 
 const path = require('path');
+const fs = require('fs');
 const { BrowserWindow, nativeTheme } = require('electron');
 
 const MIN_WIDTH = 1040;
 const MIN_HEIGHT = 680;
+
+// 开发态用 build/icon.ico；打包后由可执行文件自带的图标接管
+function resolveAppIcon() {
+    const root = path.join(__dirname, '..', '..');
+    const base = root.includes('app.asar') ? root.replace('app.asar', 'app.asar.unpacked') : root;
+    const candidates = [
+        path.join(base, 'build', 'icon.ico'),
+        path.join(__dirname, '..', '..', 'build', 'icon.ico')
+    ];
+    for (const item of candidates) {
+        if (fs.existsSync(item)) { return item; }
+    }
+    return undefined;
+}
 
 function createWindow(options) {
     const opts = options || {};
@@ -17,6 +32,7 @@ function createWindow(options) {
         minHeight: MIN_HEIGHT,
         show: false,
         frame: false,
+        icon: resolveAppIcon(),
         backgroundColor: '#f3f3f3',
         titleBarStyle: 'hidden',
         autoHideMenuBar: true,

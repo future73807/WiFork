@@ -22,17 +22,12 @@ function readFluentIcon(name) {
     return svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim();
 }
 
-// 蓝色圆角底 + 白色路由图标，256 画布
+// 白底黑标：白色圆角底 + 深色路由图标，深浅背景下都清楚
 function buildSvg(inner) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-    <defs>
-        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#2b88d8"/>
-            <stop offset="100%" stop-color="#0f6cbd"/>
-        </linearGradient>
-    </defs>
-    <rect x="0" y="0" width="256" height="256" rx="52" fill="url(#bg)"/>
-    <g transform="translate(56 56) scale(6)" fill="#ffffff" color="#ffffff">
+    <rect x="0" y="0" width="256" height="256" rx="52" fill="#ffffff"/>
+    <rect x="1" y="1" width="254" height="254" rx="51" fill="none" stroke="#dcdcdc" stroke-width="2"/>
+    <g transform="translate(56 56) scale(6)" fill="#1b1b1b" color="#1b1b1b">
         ${inner}
     </g>
 </svg>`;
