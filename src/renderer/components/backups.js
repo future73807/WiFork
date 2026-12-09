@@ -48,6 +48,7 @@ function renderBackups(root, data, handlers, options) {
             button('恢复', {
                 appearance: 'outline',
                 size: 'small',
+                icon: 'restore',
                 disabled: opts.busy === true,
                 onClick: () => handlers.onRestore(item)
             })

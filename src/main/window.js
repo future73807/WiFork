@@ -55,9 +55,9 @@ function createWindow(options) {
     };
 
     if (mica) {
-        // 亚克力由系统合成器完成：窗口透明，背后的桌面被模糊
+        // 亚克力由系统合成器完成，窗口本身保持不透明：DWM 才会画圆角
+        // 之前用 transparent:true，Win11 会跳过系统圆角，四角变成直角
         winOptions.backgroundMaterial = 'acrylic';
-        winOptions.transparent = true;
         winOptions.backgroundColor = '#00000000';
     }
     else {

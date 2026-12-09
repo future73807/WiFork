@@ -56,6 +56,7 @@ function renderAbout(root, data, handlers, options) {
             ? el('span', { class: 'perm-chip', text: '正常' })
             : button('重新授权', {
                 appearance: 'primary',
+                icon: 'shield',
                 onClick: () => handlers.onRelaunchAdmin()
             })
     ]));

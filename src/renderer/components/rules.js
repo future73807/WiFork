@@ -125,12 +125,14 @@ function renderRuleRow(rule, adapters, handlers, options) {
         button('编辑', {
             appearance: 'outline',
             size: 'small',
+            icon: 'edit',
             disabled: busy,
             onClick: () => handlers.onEdit(rule)
         }),
         button('删除', {
             appearance: 'outline',
             size: 'small',
+            icon: 'delete',
             disabled: busy,
             onClick: () => handlers.onDelete(rule)
         })
@@ -325,6 +327,7 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
         tagRow.appendChild(button('用它新建规则', {
             appearance: 'subtle',
             size: 'small',
+            icon: 'add',
             title: `用 ${adapter.name} 新建规则`,
             onClick: () => handlers.onUse(adapter)
         }));

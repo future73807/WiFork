@@ -34,7 +34,9 @@ const WANTED = {
     folder: 'folder',
     routing: 'arrow_routing',
     branch: 'branch',
-    network: 'virtual_network'
+    network: 'virtual_network',
+    chevronDown: 'chevron_down',
+    restore: 'arrow_counterclockwise'
 };
 
 // 尺寸：导航用 20，其它用 20 保持一致

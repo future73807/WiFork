@@ -85,6 +85,7 @@ async function main() {
     });
 
     await win.loadFile(path.join(ROOT, 'src', 'renderer', 'index.html'));
+    win.showInactive();
 
     // 等待 bootstrap 完成：overview 根节点渲染出状态卡
     for (let i = 0; i < 40; i++) {
@@ -94,6 +95,10 @@ async function main() {
         if (ready) { break; }
         await delay(250);
     }
+    await delay(600);
+
+    // 先造一条备份，否则备份页只能截到空状态
+    await win.webContents.executeJavaScript('window.wifork.backups.create("manual")');
     await delay(600);
 
     for (const page of PAGES) {

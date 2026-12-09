@@ -9,6 +9,12 @@
     --layer-strong: rgba(255, 255, 255, 0.84);
     --layer-subtle: rgba(255, 255, 255, 0.42);
 
+    /* 分层：标题栏稍深，内容区稍浅，与 Win11 应用的层次一致 */
+    --titlebar-bg: rgba(219, 224, 232, 0.86);
+    --content-bg: rgba(252, 252, 252, 0.72);
+    --flyout-bg: #f7f7f7;
+    --option-selected: rgba(0, 0, 0, 0.06);
+
     --stroke: rgba(0, 0, 0, 0.08);
     --stroke-strong: rgba(0, 0, 0, 0.16);
     --stroke-focus: rgba(0, 0, 0, 0.28);
@@ -49,6 +55,10 @@
         --layer: rgba(58, 58, 58, 0.50);
         --layer-strong: rgba(58, 58, 58, 0.78);
         --layer-subtle: rgba(58, 58, 58, 0.32);
+        --titlebar-bg: rgba(18, 20, 24, 0.72);
+        --content-bg: rgba(44, 44, 44, 0.42);
+        --flyout-bg: #2c2c2c;
+        --option-selected: rgba(255, 255, 255, 0.08);
 
         --stroke: rgba(255, 255, 255, 0.09);
         --stroke-strong: rgba(255, 255, 255, 0.18);
@@ -89,6 +99,10 @@
     --layer: rgba(58, 58, 58, 0.50);
     --layer-strong: rgba(58, 58, 58, 0.78);
     --layer-subtle: rgba(58, 58, 58, 0.32);
+    --titlebar-bg: rgba(18, 20, 24, 0.72);
+    --content-bg: rgba(44, 44, 44, 0.42);
+    --flyout-bg: #2c2c2c;
+    --option-selected: rgba(255, 255, 255, 0.08);
     --stroke: rgba(255, 255, 255, 0.09);
     --stroke-strong: rgba(255, 255, 255, 0.18);
     --stroke-focus: rgba(255, 255, 255, 0.32);
@@ -140,6 +154,8 @@ body {
     flex-direction: column;
     overflow: hidden;
     background: var(--tint);
+    /* 圆角由系统绘制：窗口保持不透明，DWM 才会裁切四角 */
+    box-shadow: inset 0 0 0 1px var(--stroke);
 }
 
 /* ---------------------------------------------------------------- 标题栏 */
@@ -151,6 +167,7 @@ body {
     align-items: center;
     justify-content: space-between;
     padding-left: 16px;
+    background: var(--titlebar-bg);
     border-bottom: 1px solid var(--stroke);
     position: relative;
     z-index: 5;
@@ -268,6 +285,7 @@ body {
     min-height: 0;
     position: relative;
     z-index: 1;
+    background: var(--content-bg);
 }
 
 .nav {
@@ -551,54 +569,52 @@ body {
 
 /* ---------------------------------------------------------------- 按钮与输入 */
 
-/* 高度与输入框一致，宽度给一个统一下限，避免同一行按钮参差 */
+/* 统一两种形态：图标（空隙）文字，或纯文字
+   高度、圆角、内边距、字号全部一致，宽度由内容撑开，不设最小宽度挤压内容 */
 fluent-button {
     --control-h: 32px;
-    min-width: 88px;
     height: var(--control-h);
+    padding: 0 12px;
+    border-radius: var(--radius-control);
     font-size: 14px;
 }
 
 fluent-button[size="small"] {
-    min-width: 68px;
     height: 28px;
+    padding: 0 10px;
     font-size: 12px;
 }
 
 fluent-button[size="large"] {
-    min-width: 112px;
     height: 36px;
+    padding: 0 14px;
 }
 
-/* 工具条按钮等宽 */
+/* 图标与文字之间的空隙由内容容器统一给出 */
+fluent-button .btn-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+fluent-button .btn-content svg {
+    width: 16px;
+    height: 16px;
+}
+
+/* 工具条里的按钮组：宽度按内容，不拉伸 */
 .row fluent-button,
-.rule-toolbar fluent-button {
-    min-width: 104px;
+.rule-toolbar fluent-button,
+.rule-tools fluent-button,
+.tag-row fluent-button {
+    flex: 0 0 auto;
 }
 
-.rule-tools fluent-button {
-    min-width: 64px;
-}
-
-.native-input,
-.native-select {
-    width: 100%;
-    height: var(--control-h);
-    padding: 0 10px;
-    font-family: inherit;
-    font-size: 14px;
-    color: var(--text-primary);
-    background-color: var(--control);
-    border: 1px solid var(--stroke-strong);
-    border-radius: var(--radius-control);
-    outline: none;
-    box-sizing: border-box;
-    user-select: text;
-    transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-/* Fluent 输入框：与按钮、下拉同高 */
-fluent-text-input {
+/* Fluent 输入框、多行文本：与按钮、下拉同高同宽 */
+fluent-text-input,
+fluent-textarea {
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -606,59 +622,131 @@ fluent-text-input {
     box-sizing: border-box;
 }
 
-.native-input::placeholder,
-.native-textarea::placeholder {
-    color: var(--text-tertiary);
-}
-
-.native-input:hover,
-.native-select:hover {
-    background-color: var(--control-hover);
-}
-
-.native-input:focus,
-.native-textarea:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-}
-
-/* 下拉：Win11 外观，自绘 chevron */
-.native-select {
-    padding-right: 30px;
-    appearance: none;
-    cursor: default;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path d='M4 6.5 8 10.5l4-4' fill='none' stroke='%23616161' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-    background-repeat: no-repeat;
-    background-position: right 8px center;
-    background-size: 16px 16px;
-}
-
-.native-select:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-}
-
-.native-select option {
-    font-size: 14px;
-    background: var(--text-primary) 0 0;
-    color: var(--text-primary);
-}
-
-.native-textarea {
+/* 下拉：触发器与输入框同高，展开层由 ui.js 自绘成 Win11 组合框浮层 */
+.select {
+    position: relative;
     width: 100%;
-    max-width: 100%;
-    padding: 8px 10px;
+    min-width: 0;
+}
+
+.select-trigger {
+    width: 100%;
+    height: var(--control-h);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px 0 10px;
     font-family: inherit;
     font-size: 14px;
-    line-height: 1.55;
     color: var(--text-primary);
-    background-color: var(--control);
+    background: var(--control);
     border: 1px solid var(--stroke-strong);
     border-radius: var(--radius-control);
-    outline: none;
-    resize: vertical;
-    box-sizing: border-box;
-    user-select: text;
+    text-align: left;
+    cursor: default;
+    user-select: none;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.select-trigger:hover {
+    background: var(--control-hover);
+}
+
+.select-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.select-chevron {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    transition: transform 140ms ease;
+}
+
+.select-trigger[aria-expanded="true"] {
+    border-color: var(--accent);
+    background: var(--control-hover);
+}
+
+.select-trigger[aria-expanded="true"] .select-chevron {
+    transform: rotate(180deg);
+}
+
+/* 展开层：圆角浮层，选中项左侧带强调色指示条 */
+.select-popup {
+    position: fixed;
+    z-index: 70;
+    padding: 4px;
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--flyout-bg);
+    border: 1px solid var(--stroke-strong);
+    border-radius: 8px;
+    box-shadow: var(--shadow-flyout);
+}
+
+.select-popup[hidden] {
+    display: none;
+}
+
+@keyframes select-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.select-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 10px 0 14px;
+    border-radius: 4px;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.select-option:hover {
+    background: var(--hover);
+}
+
+.select-option:active {
+    background: var(--press);
+}
+
+.select-option.is-selected {
+    background: var(--option-selected);
+}
+
+/* 选中指示条：Win11 组合框的左侧竖条 */
+.select-option::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    margin-top: -8px;
+    border-radius: 2px;
+    background: var(--accent);
+    opacity: 0;
+}
+
+.select-option.is-selected::before {
+    opacity: 1;
 }
 
 /* ---------------------------------------------------------------- 规则 */

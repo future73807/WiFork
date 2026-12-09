@@ -129,6 +129,7 @@ function icon(name, size, options) {
     svg.style.width = `${opts.px || dimension}px`;
     svg.style.height = `${opts.px || dimension}px`;
     svg.style.flexShrink = '0';
+    if (opts.className) { svg.setAttribute('class', opts.className); }
 
     if (!entry) {
         // 未收录的图标退化为一个空心圆，便于发现遗漏
@@ -161,8 +162,12 @@ function button(label, options) {
     if (opts.size) { props.size = opts.size; }
 
     const node = fluent('fluent-button', props);
-    if (opts.icon) { node.appendChild(icon(opts.icon, 16)); }
-    if (label) { node.appendChild(el('span', { text: label })); }
+
+    // 内容统一用 flex：图标与文字之间的空隙由这个容器给出，不依赖组件内部间距
+    const content = el('span', { class: 'btn-content' });
+    if (opts.icon) { content.appendChild(icon(opts.icon, 16)); }
+    if (label) { content.appendChild(el('span', { class: 'btn-label', text: label })); }
+    node.appendChild(content);
 
     if (typeof opts.onClick === 'function') {
         node.addEventListener('click', opts.onClick);
@@ -172,13 +177,14 @@ function button(label, options) {
     node.setLoading = (loading, textWhileLoading) => {
         if (loading) {
             node.setAttribute('disabled', '');
-            node.textContent = textWhileLoading || '处理中';
+            content.textContent = '';
+            content.appendChild(el('span', { class: 'btn-label', text: textWhileLoading || '处理中' }));
         }
         else {
             node.removeAttribute('disabled');
-            node.textContent = '';
-            if (opts.icon) { node.appendChild(icon(opts.icon, 16)); }
-            if (label) { node.appendChild(el('span', { text: label })); }
+            content.textContent = '';
+            if (opts.icon) { content.appendChild(icon(opts.icon, 16)); }
+            if (label) { content.appendChild(el('span', { class: 'btn-label', text: label })); }
         }
     };
 
@@ -191,42 +197,184 @@ function accentButton(label, options) {
 
 /* ---------------------------------------------------------------- 输入 */
 
-// 多行文本：Fluent 的 textarea 在窄容器里宽度不稳定，用原生元素并套 Fluent 样式
+// 多行文本：用 Fluent 官方组件，高度随 rows 变化
 function textArea(options) {
     const opts = options || {};
-    const node = el('textarea', {
-        class: 'native-textarea',
-        placeholder: opts.placeholder || '',
-        rows: String(opts.rows || 3)
-    });
-    if (opts.value) { node.value = opts.value; }
+    const node = fluent('fluent-textarea', {});
+    node.style.cssText = 'width:100%;max-width:100%;min-width:0;box-sizing:border-box;display:block';
+    if (opts.placeholder) { node.setAttribute('placeholder', opts.placeholder); }
+    if (opts.rows) { node.setAttribute('rows', String(opts.rows)); }
+    if (opts.value) { node.value = String(opts.value); }
     if (typeof opts.onInput === 'function') { node.addEventListener('input', opts.onInput); }
     return node;
 }
 
-// 下拉：Fluent 的 value 回填依赖渲染时机，原生 select 更可靠
-function select(options) {
-    const opts = options || {};
-    const node = el('select', { class: 'native-select' });
+// 下拉：Win11 外观，触发器沿用 Fluent 输入框视觉，选项列表由本文件自绘
+// Fluent 官方 fluent-dropdown 的 value setter 在 3.x 会抛错，且原生 select 的展开层无法改样式
+let openSelect = null;
+const selectRegistry = [];
 
-    for (const item of opts.items || []) {
-        node.appendChild(el('option', {
-            value: String(item.value),
-            text: item.label
-        }));
-    }
-
-    if (opts.value !== undefined && opts.value !== null) {
-        node.value = String(opts.value);
-    }
-
-    if (typeof opts.onChange === 'function') {
-        node.addEventListener('change', () => opts.onChange(node.value));
-    }
-    return node;
+function closeOpenSelect() {
+    if (!openSelect) { return; }
+    openSelect.close();
+    openSelect = null;
 }
 
-// 单行输入保持 Fluent 组件，表现稳定
+// 页面重绘会整体替换容器，之前挂到 body 上的浮层需要一并回收
+function pruneSelects() {
+    for (let index = selectRegistry.length - 1; index >= 0; index--) {
+        const entry = selectRegistry[index];
+        if (entry.root.isConnected) { continue; }
+        entry.close();
+        entry.popup.remove();
+        selectRegistry.splice(index, 1);
+    }
+}
+
+function select(options) {
+    const opts = options || {};
+    const items = (opts.items || []).map((item) => ({
+        value: String(item.value),
+        label: String(item.label)
+    }));
+
+    let current = opts.value === undefined || opts.value === null ? '' : String(opts.value);
+    if (!items.some((item) => item.value === current) && items.length > 0) {
+        current = items[0].value;
+    }
+
+    const root = el('div', { class: 'select' });
+
+    const trigger = el('button', {
+        class: 'select-trigger',
+        type: 'button',
+        'aria-haspopup': 'listbox',
+        'aria-expanded': 'false'
+    });
+    const label = el('span', { class: 'select-value' });
+    trigger.appendChild(label);
+    trigger.appendChild(el('span', { class: 'select-chevron' }, [icon('chevronDown', 20, { px: 16 })]));
+    root.appendChild(trigger);
+
+    const popup = el('div', { class: 'select-popup', role: 'listbox', hidden: true });
+    const optionNodes = [];
+
+    for (const item of items) {
+        const node = el('div', {
+            class: 'select-option',
+            role: 'option',
+            'data-value': item.value,
+            text: item.label
+        });
+
+        node.addEventListener('click', () => {
+            setValue(item.value, true);
+            closeOpenSelect();
+        });
+
+        optionNodes.push(node);
+        popup.appendChild(node);
+    }
+
+    // 浮层挂在 body 上：卡片与容器的层级上下文会压住它，也会被 overflow 裁掉
+    document.body.appendChild(popup);
+    pruneSelects();
+
+    const syncLabel = () => {
+        const found = items.find((item) => item.value === current);
+        label.textContent = found ? found.label : '';
+        for (const node of optionNodes) {
+            node.classList.toggle('is-selected', node.dataset.value === current);
+        }
+    };
+
+    const placePopup = () => {
+        const rect = trigger.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const popupHeight = popup.offsetHeight;
+        const openUp = spaceBelow < popupHeight + 12 && rect.top > popupHeight + 12;
+
+        popup.style.width = `${rect.width}px`;
+        popup.style.left = `${Math.round(rect.left)}px`;
+        popup.style.top = openUp
+            ? `${Math.round(rect.top - popupHeight - 4)}px`
+            : `${Math.round(rect.bottom + 4)}px`;
+    };
+
+    const onDocumentPointer = (event) => {
+        if (root.contains(event.target) || popup.contains(event.target)) { return; }
+        closeOpenSelect();
+    };
+
+    const onKeydown = (event) => {
+        if (event.key === 'Escape') {
+            closeOpenSelect();
+            trigger.focus();
+            return;
+        }
+
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') { return; }
+        event.preventDefault();
+
+        const index = items.findIndex((item) => item.value === current);
+        const next = event.key === 'ArrowDown'
+            ? (index + 1) % items.length
+            : (index - 1 + items.length) % items.length;
+        setValue(items[next].value, true);
+    };
+
+    function setValue(next, fire) {
+        current = String(next);
+        syncLabel();
+        if (fire && typeof opts.onChange === 'function') {
+            opts.onChange(current);
+        }
+    }
+
+    const controller = {
+        close() {
+            if (popup.hidden) { return; }
+            popup.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('mousedown', onDocumentPointer, true);
+            document.removeEventListener('keydown', onKeydown, true);
+        }
+    };
+
+    trigger.addEventListener('click', () => {
+        if (!popup.hidden) {
+            closeOpenSelect();
+            return;
+        }
+
+        closeOpenSelect();
+        openSelect = controller;
+
+        popup.hidden = false;
+        popup.style.visibility = 'hidden';
+        placePopup();
+        popup.style.visibility = '';
+        trigger.setAttribute('aria-expanded', 'true');
+
+        document.addEventListener('mousedown', onDocumentPointer, true);
+        document.addEventListener('keydown', onKeydown, true);
+    });
+
+    window.addEventListener('resize', () => closeOpenSelect());
+
+    syncLabel();
+
+    selectRegistry.push({ root, popup, close: () => controller.close() });
+
+    // 与其它控件保持一致：外部读 node.value 就能拿到当前值
+    Object.defineProperty(root, 'value', {
+        get: () => current,
+        set: (next) => setValue(next, false)
+    });
+
+    return root;
+}
+
 // 单行输入：用 Fluent 官方组件，高度由 design token 控制为 32px
 function textInput(options) {
     const opts = options || {};

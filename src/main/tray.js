@@ -1,9 +1,7 @@
 // tray.js - 托盘图标与右键菜单
-// 图标随分流状态变色（关闭灰色、开启绿色）；右键菜单由自绘浮层承担，才能有图标与 Win11 外观
+// 图标随分流状态变色（关闭灰色、开启绿色）；右键用系统原生菜单，行为与 Windows 一致
 
-const { Tray, nativeImage, app, nativeTheme } = require('electron');
-
-const menuModule = require('./tray-menu.js');
+const { Tray, Menu, nativeImage, app } = require('electron');
 
 let tray = null;
 let menuDeps = null;
@@ -117,14 +115,50 @@ function buildIcon(active) {
     return nativeImage.createFromBuffer(canvas, { width: size, height: size });
 }
 
-/* ---------------------------------------------------------------- 状态 */
+/* ---------------------------------------------------------------- 菜单 */
 
-function currentState() {
-    return {
-        active: currentActive,
-        adminOk: currentAdminOk,
-        theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
-    };
+// 结构：显示主界面 -> 按状态显示开启或关闭 -> 急救重置 -> 退出
+function buildMenuTemplate(active, adminOk) {
+    const items = [
+        {
+            label: '显示主界面',
+            click: () => menuDeps.showWindow()
+        },
+        { type: 'separator' }
+    ];
+
+    if (active) {
+        items.push({
+            label: '关闭分流',
+            enabled: adminOk,
+            click: () => menuDeps.onStop()
+        });
+    }
+    else {
+        items.push({
+            label: '开启分流',
+            enabled: adminOk,
+            click: () => menuDeps.onStart()
+        });
+    }
+
+    items.push({
+        label: '急救重置',
+        click: () => menuDeps.onEmergency()
+    });
+
+    items.push(
+        { type: 'separator' },
+        {
+            label: '退出',
+            click: () => {
+                app.isQuitting = true;
+                app.quit();
+            }
+        }
+    );
+
+    return items;
 }
 
 function applyTrayState(active, adminOk) {
@@ -135,51 +169,13 @@ function applyTrayState(active, adminOk) {
 
     tray.setImage(buildIcon(active));
     tray.setToolTip(active ? 'WiFork 分流路由（已开启）' : 'WiFork 分流路由（已关闭）');
-}
-
-// 右键：在图标上方弹出菜单浮层
-function popupMenu() {
-    if (!tray || tray.isDestroyed()) { return; }
-
-    const bounds = tray.getBounds();
-    menuModule.showMenu(bounds, currentState());
-}
-
-/* ---------------------------------------------------------------- 菜单动作 */
-
-// 菜单浮层点了某一项后回到这里统一执行
-async function runAction(name) {
-    menuModule.hideMenu();
-
-    if (!menuDeps) { return; }
-
-    switch (name) {
-        case 'show':
-            menuDeps.showWindow();
-            break;
-        case 'start':
-            await menuDeps.onStart();
-            break;
-        case 'stop':
-            await menuDeps.onStop();
-            break;
-        case 'emergency':
-            await menuDeps.onEmergency();
-            break;
-        case 'quit':
-            app.isQuitting = true;
-            app.quit();
-            break;
-        default:
-            break;
-    }
+    tray.setContextMenu(Menu.buildFromTemplate(buildMenuTemplate(active, adminOk)));
 }
 
 /* ---------------------------------------------------------------- 对外接口 */
 
 function initTray(deps) {
     menuDeps = deps;
-    menuModule.setDeps(deps);
 
     if (tray && !tray.isDestroyed()) { return tray; }
 
@@ -187,8 +183,8 @@ function initTray(deps) {
     tray.setToolTip('WiFork 分流路由（已关闭）');
 
     tray.on('click', () => deps.showWindow());
-    tray.on('right-click', () => popupMenu());
 
+    applyTrayState(currentActive, currentAdminOk);
     return tray;
 }
 
@@ -202,7 +198,6 @@ function setActive(active) {
 }
 
 function destroyTray() {
-    menuModule.destroyMenu();
     if (tray && !tray.isDestroyed()) {
         tray.destroy();
     }
@@ -214,7 +209,5 @@ module.exports = {
     initTray,
     setActive,
     updateTray,
-    destroyTray,
-    runAction,
-    buildIcon
+    destroyTray
 };

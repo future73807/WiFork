@@ -9,8 +9,6 @@ const bridge = require('./bridge');
 const store = require('./store');
 const split = require('./split');
 const rules = require('./rules');
-const trayModule = require('./tray');
-const trayMenuModule = require('./tray-menu');
 
 function serializeError(err) {
     return {
@@ -143,17 +141,6 @@ function register(getWindow) {
     ipcMain.handle('window:isMaximized', async () => {
         const win = getWindow();
         return { ok: true, maximized: win ? win.isMaximized() : false };
-    });
-
-    // 托盘菜单浮层：动作分发给托盘模块，由其调用与界面相同的编排
-    ipcMain.handle(CHANNELS.TRAY_MENU_ACTION, async (event, name) => {
-        await trayModule.runAction(String(name));
-        return { ok: true };
-    });
-
-    ipcMain.handle(CHANNELS.TRAY_MENU_HIDE, async () => {
-        trayMenuModule.hideMenu();
-        return { ok: true };
     });
 
     // 打开备份目录，若不存在则先创建

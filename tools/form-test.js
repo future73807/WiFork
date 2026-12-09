@@ -83,28 +83,37 @@ async function main() {
         const body = document.querySelector('.form-body');
         if (!body) { return { ok: false, reason: 'no form body' }; }
 
-        const nameNode = body.querySelector('.native-input');
+        const nameNode = body.querySelector('fluent-text-input');
         if (nameNode) {
             nameNode.value = '测试规则';
             nameNode.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
-        const area = body.querySelector('.native-textarea');
+        const area = body.querySelector('fluent-textarea');
         if (area) {
             area.value = '198.51.100.20';
             area.dispatchEvent(new Event('input', { bubbles: true }));
         }
 
-        const selects = body.querySelectorAll('.native-select');
-        const adapterSelect = selects[1];
-        for (const opt of adapterSelect.querySelectorAll('option')) {
-            if (opt.value) { adapterSelect.value = opt.value; break; }
-        }
+        // 自绘下拉：点开第二项（目标网卡）选择第一个可用项
+        const triggers = body.querySelectorAll('.select-trigger');
+        const adapterTrigger = triggers[1];
+        if (adapterTrigger) { adapterTrigger.click(); }
 
-        return { ok: true };
+        return { ok: true, triggers: triggers.length };
     })()`);
     check('表单已填报', filled.ok, JSON.stringify(filled));
-    await delay(400);
+    await delay(300);
+
+    const picked = await js(`(() => {
+        const options = Array.from(document.querySelectorAll('.select-popup:not([hidden]) .select-option'));
+        const usable = options.find((node) => node.dataset.value);
+        if (!usable) { return { ok: false, count: options.length }; }
+        usable.click();
+        return { ok: true, value: usable.dataset.value };
+    })()`);
+    check('网卡下拉已选中', picked.ok, JSON.stringify(picked));
+    await delay(200);
 
     // 点击弹窗里的保存
     await js(`(() => {
