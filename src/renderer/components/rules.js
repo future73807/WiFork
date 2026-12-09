@@ -202,7 +202,7 @@ function renderRuleForm(adapters, draft, handlers) {
 
     const noteInput = textInput({
         value: values.note,
-        placeholder: '可选',
+        placeholder: '可选，会显示在规则卡片上',
         onInput: (event) => { values.note = event.target.value; }
     });
 
@@ -241,8 +241,7 @@ function renderRuleForm(adapters, draft, handlers) {
         ]),
         el('div', { class: 'field span-2' }, [
             el('label', { class: 'field-label', text: '备注' }),
-            noteInput,
-            el('div', { class: 'field-hint', text: '可选，会显示在规则卡片上' })
+            noteInput
         ])
     ]));
 

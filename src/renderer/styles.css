@@ -722,11 +722,15 @@ fluent-textarea::part(root) {
     width: 100%;
     min-width: 0;
     min-height: 128px;
+    /* 右侧不留内边距：滚动条要贴着边框，否则会像浮在框里 */
+    padding-right: 0;
 }
 
 fluent-textarea::part(control) {
     width: 100%;
     min-width: 0;
+    /* 只留左侧内边距：右侧的内边距会把滚动条一起往内推，看起来就浮在框里 */
+    padding: 0 0 0 10px;
 }
 
 /* Fluent 输入框、多行文本：与按钮、下拉同高同宽 */

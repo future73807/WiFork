@@ -33,16 +33,21 @@ function buildSvg(inner, glyph) {
 }
 
 // 托盘图标：与程序图标同一枚官方箭头，只是不带白底。
-// 用官方 20px 字形（专为小尺寸设计），并在降采样后做边缘硬化：
-// 16px 时抗锯齿会把笔画摊成 80 个半透明像素、只剩 7 个实心像素，看起来就是糊的；
-// 阈值化后实心像素升到 50+、半透明归零，边缘才干净
+// 小尺寸下要做两件事：
+// 1. 给字形加一圈描边，让细线在缩到 16px 后仍有足够宽度（否则一阈值化就断线）
+// 2. 降采样后做 Alpha 阈值化，把灰晕滤掉；阈值取 96，实测能与 1.0 描边配合保持全图连通
 function buildTrayGlyph(inner, canvas, glyph) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}" viewBox="0 0 20 20">
-    <g fill="${glyph}" color="${glyph}">${inner}</g>
+    <g fill="${glyph}" stroke="${glyph}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">
+        ${inner}
+    </g>
 </svg>`;
 }
 
-// 半透明边缘按 50% 判决，消除缩小时产生的灰晕
+// 半透明边缘按阈值判决，消除缩小时产生的灰晕
+// 96 而不是 128：128 会把只剩一半覆盖的细线整段抹掉，图形中间就断开了
+const TRAY_ALPHA_THRESHOLD = 96;
+
 function hardenAlpha(image) {
     const size = image.getSize();
     const src = image.toBitmap();
@@ -51,7 +56,7 @@ function hardenAlpha(image) {
     for (let i = 0; i < out.length; i += 4) {
         const alpha = src[i + 3];
         if (alpha === 0 || alpha === 255) { continue; }
-        if (alpha >= 128) {
+        if (alpha >= TRAY_ALPHA_THRESHOLD) {
             out[i] = src[i];
             out[i + 1] = src[i + 1];
             out[i + 2] = src[i + 2];
