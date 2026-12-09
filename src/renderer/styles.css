@@ -392,9 +392,11 @@ body {
 
 /* ---------------------------------------------------------------- 滚动条 */
 
-/* 统一一套：细圆条、透明轨道、悬停加深
-   默认 ::-webkit-scrollbar 只在文档级生效，组件内部（多行文本、下拉列表、日志框）
-   必须各自声明，所以这里用统一变量再逐处引用 */
+/* 一套滚动条：细圆条、透明轨道、悬停加深。
+   注意：绝对不要同时写 scrollbar-width / scrollbar-color，
+   Chromium 一旦看到这两个标准属性就会改用系统方块滚动条，
+   ::-webkit-scrollbar 的自绘样式会被整体丢弃。
+   自绘样式只对普通元素有效，Shadow DOM 内部（fluent-textarea）需另行注入，见 ui.js */
 :root {
     --scrollbar-size: 10px;
     --scrollbar-thumb: rgba(0, 0, 0, 0.24);
@@ -448,52 +450,47 @@ body {
     background: transparent;
 }
 
-/* 组件内部的滚动条：多行文本、下拉浮层、日志框、内容区 */
-fluent-textarea::part(control),
-fluent-textarea::part(root),
-.select-popup,
-.log-box,
-.page {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-
-fluent-textarea::part(control)::-webkit-scrollbar,
-fluent-textarea::part(root)::-webkit-scrollbar,
+/* 普通滚动容器与文档级样式完全一致：下拉浮层、日志框、页面、导航 */
 .select-popup::-webkit-scrollbar,
 .log-box::-webkit-scrollbar,
-.page::-webkit-scrollbar {
+.page::-webkit-scrollbar,
+.nav::-webkit-scrollbar,
+.dialog::-webkit-scrollbar,
+.table-wrap::-webkit-scrollbar {
     width: var(--scrollbar-size);
     height: var(--scrollbar-size);
 }
 
-fluent-textarea::part(control)::-webkit-scrollbar-thumb,
-fluent-textarea::part(root)::-webkit-scrollbar-thumb,
+.select-popup::-webkit-scrollbar-track,
+.log-box::-webkit-scrollbar-track,
+.page::-webkit-scrollbar-track,
+.nav::-webkit-scrollbar-track,
+.dialog::-webkit-scrollbar-track,
+.table-wrap::-webkit-scrollbar-track {
+    background: transparent;
+}
+
 .select-popup::-webkit-scrollbar-thumb,
 .log-box::-webkit-scrollbar-thumb,
-.page::-webkit-scrollbar-thumb {
+.page::-webkit-scrollbar-thumb,
+.nav::-webkit-scrollbar-thumb,
+.dialog::-webkit-scrollbar-thumb,
+.table-wrap::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 999px;
     border: 3px solid transparent;
     background-clip: padding-box;
 }
 
-fluent-textarea::part(control)::-webkit-scrollbar-thumb:hover,
-fluent-textarea::part(root)::-webkit-scrollbar-thumb:hover,
 .select-popup::-webkit-scrollbar-thumb:hover,
 .log-box::-webkit-scrollbar-thumb:hover,
-.page::-webkit-scrollbar-thumb:hover {
+.page::-webkit-scrollbar-thumb:hover,
+.nav::-webkit-scrollbar-thumb:hover,
+.dialog::-webkit-scrollbar-thumb:hover,
+.table-wrap::-webkit-scrollbar-thumb:hover {
     background: var(--scrollbar-thumb-hover);
     border: 3px solid transparent;
     background-clip: padding-box;
-}
-
-fluent-textarea::part(control)::-webkit-scrollbar-track,
-fluent-textarea::part(root)::-webkit-scrollbar-track,
-.select-popup::-webkit-scrollbar-track,
-.log-box::-webkit-scrollbar-track,
-.page::-webkit-scrollbar-track {
-    background: transparent;
 }
 
 /* ---------------------------------------------------------------- 页面 */

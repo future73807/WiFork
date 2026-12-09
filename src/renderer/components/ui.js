@@ -199,6 +199,45 @@ function accentButton(label, options) {
 
 /* ---------------------------------------------------------------- 输入 */
 
+// 多行文本的滚动条在 Shadow DOM 里，外部 CSS 的 ::part(x)::-webkit-scrollbar 是非法写法，
+// 必须在组件内部注入一份样式，才能和界面其余滚动条保持一致
+const TEXTAREA_SCROLL_STYLE_ID = 'scroll-style';
+
+function applyTextareaScrollStyle(node) {
+    const inject = () => {
+        const shadow = node.shadowRoot;
+        if (!shadow) { return; }
+        if (shadow.getElementById && shadow.getElementById(TEXTAREA_SCROLL_STYLE_ID)) { return; }
+
+        const style = document.createElement('style');
+        style.id = TEXTAREA_SCROLL_STYLE_ID;
+        style.textContent = `
+            [part="control"]::-webkit-scrollbar { width: 10px; height: 10px; }
+            [part="control"]::-webkit-scrollbar-track { background: transparent; }
+            [part="control"]::-webkit-scrollbar-thumb {
+                background: rgba(0, 0, 0, 0.24);
+                border-radius: 999px;
+                border: 3px solid transparent;
+                background-clip: padding-box;
+            }
+            [part="control"]::-webkit-scrollbar-thumb:hover {
+                background: rgba(0, 0, 0, 0.42);
+                border: 3px solid transparent;
+                background-clip: padding-box;
+            }
+        `;
+        shadow.appendChild(style);
+    };
+
+    // 第一次渲染后 shadowRoot 才存在；已存在则立即注入
+    if (node.shadowRoot) {
+        inject();
+    }
+    else {
+        requestAnimationFrame(inject);
+    }
+}
+
 // 多行文本：用 Fluent 官方组件，高度随 rows 变化
 function textArea(options) {
     const opts = options || {};
@@ -208,6 +247,7 @@ function textArea(options) {
     if (opts.rows) { node.setAttribute('rows', String(opts.rows)); }
     if (opts.value) { node.value = String(opts.value); }
     if (typeof opts.onInput === 'function') { node.addEventListener('input', opts.onInput); }
+    applyTextareaScrollStyle(node);
     return node;
 }
 
