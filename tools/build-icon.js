@@ -33,6 +33,11 @@ function buildSvg(inner, glyph) {
 </svg>`;
 }
 
+// 托盘图标：与程序图标同一张图，只是尺寸更小，中间字形随状态变色
+function buildTraySvg(inner, glyph) {
+    return buildSvg(inner, glyph);
+}
+
 // 把若干 PNG 按 ICO 格式拼接：目录项 + 数据
 function buildIco(pngList) {
     const count = pngList.length;
@@ -71,12 +76,19 @@ async function main() {
 
     const inner = readFluentIcon('arrow_routing_24_filled');
 
-    // 三版图标：默认（黑）、分流关闭（灰）、分流开启（绿）
-    // 运行时用 setIcon 切换后两版，任务栏图标就会随状态变色
+    // 两版图标：默认（黑，与可执行文件图标相同）与分流开启（绿）
+    // 窗口图标、托盘图标都从这里取，保证任务栏、托盘、程序本体是同一套图形
     const VARIANTS = [
-        { file: 'icon.ico', glyph: '#1b1b1b' },
-        { file: 'icon-off.ico', glyph: '#5d5d5d' },
-        { file: 'icon-on.ico', glyph: '#107c10' }
+        { key: 'icon', file: 'icon.ico', glyph: '#1b1b1b', trayPrefix: 'tray-idle' },
+        { key: 'on', file: 'icon-on.ico', glyph: '#107c10', trayPrefix: 'tray-active' }
+    ];
+
+    // 托盘位图尺寸：对应 100% / 125% / 150% / 200% 缩放
+    const TRAY_SIZES = [
+        { size: 16, scale: 1 },
+        { size: 20, scale: 1.25 },
+        { size: 24, scale: 1.5 },
+        { size: 32, scale: 2 }
     ];
 
     const win = new BrowserWindow({
@@ -96,23 +108,36 @@ async function main() {
         await win.loadFile(svgPath);
         await new Promise((resolve) => setTimeout(resolve, 500));
 
+        win.webContents.setZoomFactor(1);
+        const base = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
+
         const pngList = [];
         for (const size of SIZES) {
-            win.webContents.setZoomFactor(1);
-            const image = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
-            const resized = image.resize({ width: size, height: size, quality: 'best' });
+            const resized = base.resize({ width: size, height: size, quality: 'best' });
             pngList.push({ size, data: resized.toPNG() });
         }
 
         const ico = buildIco(pngList);
         fs.writeFileSync(path.join(OUT_DIR, variant.file), ico);
+        console.log(`图标已生成：src/assets/${variant.file}（${SIZES.join('/')}，${Math.round(ico.length / 1024)} KB）`);
 
-        // 默认那版同时留一份 PNG，供文档与界面预览
-        if (variant.file === 'icon.ico') {
+        // 托盘用的多尺寸 PNG：同一字形去掉白底，由主进程按缩放比例挑最合适的一张
+        const traySvgPath = path.join(os.tmpdir(), 'wifork-tray-icon.svg');
+        fs.writeFileSync(traySvgPath, buildTraySvg(inner, variant.glyph), 'utf8');
+        await win.loadFile(traySvgPath);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+
+        const trayBase = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
+        for (const item of TRAY_SIZES) {
+            const resized = trayBase.resize({ width: item.size, height: item.size, quality: 'best' });
+            fs.writeFileSync(path.join(OUT_DIR, `${variant.trayPrefix}-${item.size}.png`), resized.toPNG());
+        }
+        console.log(`托盘图标已生成：src/assets/${variant.trayPrefix}-{${TRAY_SIZES.map((item) => item.size).join(',')}}.png`);
+
+        // 默认那版同时留一份大图，供文档与界面预览
+        if (variant.key === 'icon') {
             fs.writeFileSync(path.join(OUT_DIR, 'icon.png'), pngList[pngList.length - 1].data);
         }
-
-        console.log(`图标已生成：src/assets/${variant.file}（${SIZES.join('/')}，${Math.round(ico.length / 1024)} KB）`);
     }
 
     app.exit(0);

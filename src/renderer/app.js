@@ -6,7 +6,7 @@ import { renderRules, renderRuleForm } from './components/rules.js';
 import { renderBackups } from './components/backups.js';
 import { renderAbout } from './components/about.js';
 
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 
 const api = window.wifork;
 

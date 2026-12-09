@@ -1,6 +1,6 @@
 {
   "name": "wifork",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "WiFork - 让指定 IP / 域名走指定网卡，其余走默认网卡",
   "main": "src/main/main.js",
   "private": true,
@@ -47,7 +47,8 @@
     ],
     "asar": true,
     "asarUnpack": [
-      "src/bridge/**/*"
+      "src/bridge/**/*",
+      "src/assets/**/*"
     ],
     "win": {
       "target": [

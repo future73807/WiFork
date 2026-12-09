@@ -307,31 +307,38 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
         class: `adapter-card${adapter.isUp ? ' is-up' : ''}${isUsed ? ' is-used' : ''}`
     });
 
-    // 标题行：图标 + 名称 + 描述
-    card.appendChild(el('div', { class: 'adapter-head' }, [
+    // 标题行：图标 + 名称，右侧放新建入口
+    const head = el('div', { class: 'adapter-head' }, [
         el('div', { class: 'adapter-icon' }, [icon(adapterIconName(adapter), 17)]),
         el('div', { class: 'adapter-name-box' }, [
-            el('div', { class: 'adapter-name', text: adapter.name }),
-            el('div', { class: 'adapter-desc', title: adapter.description, text: adapter.description || '无描述' })
+            el('div', { class: 'adapter-name', text: adapter.name })
         ])
-    ]));
-
-    // 铭牌行：状态、类型、在用标记，末尾跟一个小巧的新建入口
-    const tagRow = el('div', { class: 'tag-row' }, [
-        el('span', { class: `tag${adapter.isUp ? ' tag-ok' : ''}`, text: adapter.isUp ? '已连接' : adapter.status }),
-        el('span', { class: 'tag', text: adapter.kindLabel }),
-        isUsed ? el('span', { class: 'tag tag-accent', text: '规则在用' }) : null
     ]);
 
     if (adapter.usable && typeof handlers.onUse === 'function') {
-        tagRow.appendChild(button('用它新建规则', {
-            appearance: 'subtle',
-            size: 'small',
+        head.appendChild(button('用它新建规则', {
+            appearance: 'outline',
             icon: 'add',
             title: `用 ${adapter.name} 新建规则`,
             onClick: () => handlers.onUse(adapter)
         }));
     }
+
+    card.appendChild(head);
+
+    // 描述单独一行：卡片窄，与按钮挤在同一行会被截断
+    card.appendChild(el('div', {
+        class: 'adapter-desc',
+        title: adapter.description,
+        text: adapter.description || '无描述'
+    }));
+
+    // 铭牌行：状态、类型、在用标记
+    const tagRow = el('div', { class: 'tag-row' }, [
+        el('span', { class: `tag${adapter.isUp ? ' tag-ok' : ''}`, text: adapter.isUp ? '已连接' : adapter.status }),
+        el('span', { class: 'tag', text: adapter.kindLabel }),
+        isUsed ? el('span', { class: 'tag tag-accent', text: '规则在用' }) : null
+    ]);
 
     card.appendChild(tagRow);
 

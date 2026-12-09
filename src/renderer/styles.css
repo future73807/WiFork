@@ -622,8 +622,7 @@ fluent-button .btn-content svg {
 /* 工具条里的按钮组：宽度按内容，不拉伸 */
 .row fluent-button,
 .rule-toolbar fluent-button,
-.rule-tools fluent-button,
-.tag-row fluent-button {
+.rule-tools fluent-button {
     flex: 0 0 auto;
 }
 
@@ -990,6 +989,12 @@ fluent-textarea {
     min-width: 0;
 }
 
+/* 新建入口贴在卡片右上角，与其它按钮同一套外观 */
+.adapter-head fluent-button {
+    flex: 0 0 auto;
+    margin-left: 8px;
+}
+
 .adapter-icon {
     width: 30px;
     height: 30px;
@@ -1083,11 +1088,6 @@ fluent-textarea {
     background: var(--bad-soft);
     color: var(--bad);
     border-color: transparent;
-}
-
-.tag-row fluent-button {
-    margin-left: auto;
-    white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------- 折叠区 */
