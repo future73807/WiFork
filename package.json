@@ -19,8 +19,9 @@
     "build:icons": "node tools/build-icons.js",
     "build:app-icon": "electron tools/build-icon.js",
     "postinstall": "node tools/build-vendor.js && node tools/build-icons.js",
-    "dist": "npm run preflight && electron-builder --win portable --x64",
-    "dist:dir": "npm run preflight && electron-builder --win dir --x64"
+    "dist": "npm run preflight && electron-builder --win portable --x64 && npm run verify:dist",
+    "dist:dir": "npm run preflight && electron-builder --win dir --x64 && npm run verify:dist",
+    "verify:dist": "node tools/verify-dist.js"
   },
   "devDependencies": {
     "@fluentui/svg-icons": "^1.1.347",
@@ -54,7 +55,9 @@
       "target": [
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "WiFork-${version}-portable.exe",

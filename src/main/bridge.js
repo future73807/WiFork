@@ -56,6 +56,45 @@ function encodePayload(payload) {
     return Buffer.from(text, 'utf8').toString('base64');
 }
 
+// PowerShell 在中文系统上的 stderr 是 GBK，按 UTF-8 读会变成一片方块符号。
+// 依次尝试 UTF-8、GBK，选“看不出乱码”的那个
+function decodeStderr(buffer) {
+    if (!buffer || buffer.length === 0) { return ''; }
+
+    const candidates = [];
+    for (const encoding of ['utf8', 'gbk']) {
+        try {
+            candidates.push({
+                encoding,
+                text: new TextDecoder(encoding, { fatal: false }).decode(buffer)
+            });
+        }
+        catch (e) {
+            // 当前 Node 不支持该编码就跳过
+        }
+    }
+
+    if (candidates.length === 0) { return buffer.toString('utf8'); }
+
+    // 乱码特征：替换符与私用区/非打印字符的比例
+    const score = (text) => {
+        let bad = 0;
+        for (const ch of text) {
+            const code = ch.codePointAt(0);
+            if (ch === '\uFFFD') { bad += 1; continue; }
+            if (code >= 0xE000 && code <= 0xF8FF) { bad += 1; continue; }
+            if (code < 0x20 && ch !== '\n' && ch !== '\r' && ch !== '\t') { bad += 1; }
+        }
+        return bad / Math.max(1, text.length);
+    };
+
+    let best = candidates[0];
+    for (const item of candidates) {
+        if (score(item.text) < score(best.text)) { best = item; }
+    }
+    return best.text;
+}
+
 // 调用桥并解析 JSON；任何非 JSON 输出都视为失败
 function invoke(action, payload, options) {
     const opts = options || {};
@@ -94,8 +133,8 @@ function invoke(action, payload, options) {
             cwd: ROOT
         });
 
-        let stderr = '';
-        child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8'); });
+        let stderrChunks = [];
+        child.stderr.on('data', (chunk) => { stderrChunks.push(chunk); });
 
         const timer = setTimeout(() => {
             try { child.kill(); } catch (e) { /* 已退出 */ }
@@ -110,10 +149,18 @@ function invoke(action, payload, options) {
         child.on('close', () => {
             clearTimeout(timer);
 
+            const stderr = decodeStderr(Buffer.concat(stderrChunks));
+
             let raw = '';
             try {
                 raw = fs.readFileSync(resultFile, 'utf8');
             } catch (e) {
+                // 脚本文件不存在时 PowerShell 只会在 stderr 抱怨路径，这里直接点明
+                if (!fs.existsSync(BRIDGE_SCRIPT)) {
+                    finish(reject, new Error(`找不到 PowerShell 桥：${BRIDGE_SCRIPT}\n请重新安装或重新打包，确保 app.asar.unpacked 已解包`));
+                    return;
+                }
+
                 const detail = stderr.trim().slice(-500);
                 finish(reject, new Error(`桥未产生结果文件（${action}）${detail ? '：' + detail : ''}`));
                 return;
