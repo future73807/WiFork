@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using UiFluentWindow = Wpf.Ui.Controls.FluentWindow;
 using UiButton = Wpf.Ui.Controls.Button;
 using UiTextBox = Wpf.Ui.Controls.TextBox;
@@ -19,6 +21,8 @@ namespace WiFork.Views;
 public partial class MainWindow : UiFluentWindow
 {
     private readonly AppServices _services;
+
+    private TrayService? _tray;
 
     public MainWindow(AppServices services)
     {
@@ -54,12 +58,16 @@ public partial class MainWindow : UiFluentWindow
                 QuitApp);
 
             _services.AttachTray(tray);
+            _tray = tray;
         }
         catch (Exception ex)
         {
             _services.Store.AppendLog($"托盘初始化失败：{ex.Message}");
         }
     }
+
+    /// <summary>托盘服务，截图脚本需要用它渲染右键菜单。</summary>
+    public TrayService? TrayRef => _tray;
 
     private static double GetDpiScale()
     {
@@ -160,6 +168,78 @@ public partial class MainWindow : UiFluentWindow
         SwitchPage(page);
     }
 
+    /// <summary>切换页面并等数据加载完成，供截图脚本使用。</summary>
+    public async Task SwitchPageAndWaitAsync(string page)
+    {
+        SwitchPage(page);
+
+        switch (page)
+        {
+            case "rules":
+                await RulesView.RefreshAsync();
+                break;
+            case "backups":
+                await BackupsView.RefreshAsync();
+                break;
+            case "about":
+                await AboutView.RefreshAsync();
+                break;
+            default:
+                await HomeView.RefreshAsync();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 把当前界面渲染成 PNG。WPF 走硬件合成，GDI 截图拿不到内容，必须用 RenderTargetBitmap 自绘。
+    /// 渲染的是窗口内容根而非 Window 本体：Window 含 DWM 背景层，直接渲染会漏画控件。
+    /// </summary>
+    public void RenderToPng(string path)
+    {
+        UpdateLayout();
+
+        if (Content is not Visual root)
+        {
+            return;
+        }
+
+        var scale = GetDpiScale();
+        if (scale <= 0)
+        {
+            scale = 1;
+        }
+
+        var width = (int)Math.Ceiling(ActualWidth * scale);
+        var height = (int)Math.Ceiling(ActualHeight * scale);
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        // 先铺一层窗口底色，透明区域在 PNG 里会变成全黑
+        var backdrop = new DrawingVisual();
+        using (var dc = backdrop.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)), null, new Rect(0, 0, ActualWidth, ActualHeight));
+        }
+
+        var rtb = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        rtb.Render(backdrop);
+        rtb.Render(root);
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(rtb));
+
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
     private void OnNavHome(object sender, RoutedEventArgs e) => SwitchPage("home");
 
     private void OnNavRules(object sender, RoutedEventArgs e) => SwitchPage("rules");
@@ -211,6 +291,9 @@ public partial class MainWindow : UiFluentWindow
         }
     }
 }
+
+
+
 
 
 

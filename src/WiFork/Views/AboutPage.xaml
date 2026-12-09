@@ -5,8 +5,8 @@
     <StackPanel>
 
         <!-- 外观 -->
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -17,7 +17,7 @@
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="外观" FontWeight="SemiBold" />
                     <TextBlock Text="选择界面主题，跟随系统会随 Windows 深浅色自动切换" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <ComboBox x:Name="ThemeCombo" Grid.Column="1" Width="180" VerticalAlignment="Center"
@@ -30,8 +30,8 @@
         </Border>
 
         <!-- 权限 -->
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -42,7 +42,7 @@
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="权限检查" FontWeight="SemiBold" />
                     <TextBlock x:Name="AdminDesc" Text="正在检查运行权限…" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <Border x:Name="AdminChip" Grid.Column="1" Background="#1E0E700E" CornerRadius="999"
@@ -58,8 +58,8 @@
         </Border>
 
         <!-- 行为 -->
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock Text="行为" FontWeight="SemiBold" Margin="0,0,0,12" />
@@ -72,7 +72,7 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="关闭窗口时最小化到托盘" />
                         <TextBlock Text="避免误关闭导致已生效的路由残留" FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                   Foreground="{StaticResource TextTertiaryBrush}" />
                     </StackPanel>
                     <ui:ToggleSwitch x:Name="MinimizeSwitch" Grid.Column="1" VerticalAlignment="Center"
                                      Checked="OnMinimizeChanged" Unchecked="OnMinimizeChanged" />
@@ -86,7 +86,7 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="变更前自动备份路由表" />
                         <TextBlock Text="每次开关前把完整路由表存到备份目录" FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                   Foreground="{StaticResource TextTertiaryBrush}" />
                     </StackPanel>
                     <ui:ToggleSwitch x:Name="BackupSwitch" Grid.Column="1" VerticalAlignment="Center"
                                      Checked="OnBackupChanged" Unchecked="OnBackupChanged" />
@@ -95,8 +95,8 @@
         </Border>
 
         <!-- 日志 -->
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16" Margin="0,0,0,12">
             <StackPanel>
                 <Grid Margin="0,0,0,10">
@@ -108,7 +108,7 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="运行日志" FontWeight="SemiBold" />
                         <TextBlock Text="记录每次开关、备份与权限检查" FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -126,7 +126,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                <Border Background="{StaticResource LayerSubtleBrush}"
                         CornerRadius="4" Padding="12,10" MaxHeight="240">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <TextBlock x:Name="LogText" Text="暂无日志" FontFamily="Cascadia Mono, Consolas, monospace"
@@ -137,8 +137,8 @@
         </Border>
 
         <!-- 关于 -->
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16">
             <StackPanel>
                 <TextBlock Text="关于" FontWeight="SemiBold" Margin="0,0,0,12" />
@@ -148,7 +148,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="版本" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock Grid.Column="1" x:Name="VersionText" Text="—" FontSize="12" />
                 </Grid>
                 <Grid Margin="0,0,0,6">
@@ -157,7 +157,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="界面" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock Grid.Column="1" Text="WPF + WPF-UI" FontSize="12" />
                 </Grid>
                 <Grid Margin="0,0,0,6">
@@ -166,7 +166,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="运行时" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock Grid.Column="1" x:Name="RuntimeText" Text="—" FontSize="12" />
                 </Grid>
                 <Grid>
@@ -175,7 +175,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="数据目录" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                               Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock Grid.Column="1" x:Name="DataDirText" Text="—" FontSize="12"
                                TextWrapping="Wrap" />
                 </Grid>
@@ -184,5 +184,6 @@
 
     </StackPanel>
 </UserControl>
+
 
 

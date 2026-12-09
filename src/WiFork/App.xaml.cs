@@ -51,8 +51,122 @@ public partial class App : Application
         MainWindow = MainWindowRef;
         MainWindowRef.Show();
 
+        // 允许用 --page 指定初始页面，便于截图核对
+        var startPage = ReadArg("--page");
+        if (!string.IsNullOrEmpty(startPage))
+        {
+            MainWindowRef.SwitchPageForCapture(startPage);
+        }
+
         // 无管理员权限时给出提示，但不阻塞界面
         await WarnIfNotAdminAsync();
+
+        // --shot <目录>：自渲染各页面截图后退出，用于界面核对
+        var shotDir = ReadArg("--shot");
+        if (!string.IsNullOrEmpty(shotDir))
+        {
+            await CaptureShotsAsync(shotDir);
+        }
+    }
+
+    /// <summary>逐页渲染截图后退出。</summary>
+    private async Task CaptureShotsAsync(string dir)
+    {
+        if (MainWindowRef is null)
+        {
+            return;
+        }
+
+        var pages = new[] { "home", "rules", "backups", "about" };
+        foreach (var page in pages)
+        {
+            // 等页面数据加载完成，否则截图里是空列表
+            await MainWindowRef.SwitchPageAndWaitAsync(page);
+            MainWindowRef.UpdateLayout();
+
+            // 切页后布局与数据绑定需要一拍才会稳定
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            MainWindowRef.RenderToPng(Path.Combine(dir, $"{page}.png"));
+        }
+
+        // 托盘菜单也要单独渲染，确认图标与圆角样式
+        MainWindowRef.TrayRef?.RenderMenuToPng(Path.Combine(dir, "tray-menu.png"), true);
+
+        // 新增规则弹窗另外是一级界面，也截一张
+        await RenderRuleDialogAsync(dir);
+
+        IsQuitting = true;
+        Shutdown();
+    }
+
+    /// <summary>渲染新增规则弹窗。</summary>
+    private async Task RenderRuleDialogAsync(string dir)
+    {
+        try
+        {
+            // 弹窗构造时会填充网卡下拉框，必须给真实网卡
+            var adapters = await Services.Split.ListAdaptersAsync();
+            var dialog = new RuleDialog(Services, adapters, null, null);
+            dialog.Show();
+
+            // 窗口刚显示时还没测量，等两拍布局完成再取尺寸
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            dialog.UpdateLayout();
+
+            var width = (int)Math.Ceiling(dialog.ActualWidth);
+            var height = (int)Math.Ceiling(dialog.ActualHeight);
+            if (width <= 0 || height <= 0)
+            {
+                TryLog($"弹窗尺寸异常：{width}x{height}");
+                dialog.Close();
+                return;
+            }
+
+            var backdrop = new System.Windows.Media.DrawingVisual();
+            using (var dc = backdrop.RenderOpen())
+            {
+                dc.DrawRectangle(
+                    new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)),
+                    null,
+                    new Rect(0, 0, width, height));
+            }
+
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(backdrop);
+
+            if (dialog.Content is System.Windows.Media.Visual root)
+            {
+                rtb.Render(root);
+            }
+
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+
+            using var stream = File.Create(Path.Combine(dir, "rule-dialog.png"));
+            encoder.Save(stream);
+            dialog.Close();
+        }
+        catch (Exception ex)
+        {
+            TryLog($"弹窗截图失败：{ex.GetType().Name} {ex.Message} @ {ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}");
+        }
+    }
+
+    /// <summary>读取命令行参数值，形如 --page rules。</summary>
+    private static string? ReadArg(string name)
+    {
+        var args = Environment.GetCommandLineArgs();
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+            {
+                return args[i + 1];
+            }
+        }
+
+        return null;
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -67,8 +181,10 @@ public partial class App : Application
             TryLog($"退出清理失败：{ex.Message}");
         }
 
-        _singleInstanceMutex?.ReleaseMutex();
+        // Mutex 只能在获取它的线程上释放，这里线程可能不同，直接释放句柄即可
         _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
+
         base.OnExit(e);
     }
 
@@ -139,6 +255,10 @@ public partial class App : Application
         }
     }
 }
+
+
+
+
 
 
 

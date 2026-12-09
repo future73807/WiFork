@@ -2,6 +2,9 @@
 // 直接用 Shell_NotifyIcon，避免引入 WinForms 与 WPF 的类型冲突
 
 using System.Runtime.InteropServices;
+using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
+using SymbolIcon = Wpf.Ui.Controls.SymbolIcon;
+using UiMenuItem = Wpf.Ui.Controls.MenuItem;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -28,6 +31,7 @@ public sealed class TrayService : IDisposable
     private const int WM_LBUTTONUP = 0x0202;
     private const int WM_RBUTTONUP = 0x0205;
 
+    private readonly Window _owner;
     private readonly HwndSource _source;
     private readonly Action _showWindow;
     private readonly Action _start;
@@ -55,6 +59,7 @@ public sealed class TrayService : IDisposable
         _stop = stop;
         _emergency = emergency;
         _quit = quit;
+        _owner = owner;
 
         var helper = new WindowInteropHelper(owner);
         _source = HwndSource.FromHwnd(helper.Handle)
@@ -88,6 +93,50 @@ public sealed class TrayService : IDisposable
         _menu = BuildMenu(adminOk);
     }
 
+    /// <summary>渲染菜单到 PNG，供界面核对。</summary>
+    public void RenderMenuToPng(string path, bool adminOk)
+    {
+        var menu = BuildMenu(adminOk);
+
+        // ContextMenu 必须挂在窗口上才能完成模板应用，否则 IsOpen 会抛异常
+        menu.PlacementTarget = _owner;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+        menu.HorizontalOffset = 0;
+        menu.VerticalOffset = 0;
+        menu.IsOpen = true;
+        menu.UpdateLayout();
+
+        var width = (int)Math.Ceiling(menu.ActualWidth);
+        var height = (int)Math.Ceiling(menu.ActualHeight);
+        if (width > 0 && height > 0)
+        {
+            // 透明区域在 PNG 里会变黑，垫一层窗口底色
+            var backdrop = new DrawingVisual();
+            using (var dc = backdrop.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)), null, new Rect(0, 0, width, height));
+            }
+
+            var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(backdrop);
+            rtb.Render(menu);
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+
+            var dir = System.IO.Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir))
+            {
+                System.IO.Directory.CreateDirectory(dir);
+            }
+
+            using var stream = System.IO.File.Create(path);
+            encoder.Save(stream);
+        }
+
+        menu.IsOpen = false;
+    }
+
     private void ApplyIcon(bool active)
     {
         var path = _iconPath(active);
@@ -114,26 +163,98 @@ public sealed class TrayService : IDisposable
     private ContextMenu BuildMenu(bool adminOk)
     {
         var menu = new ContextMenu();
+        ApplyMenuStyle(menu);
 
-        menu.Items.Add(MakeItem("显示主界面", _showWindow));
+        menu.Items.Add(MakeItem("显示主界面", SymbolRegular.Home24, _showWindow));
 
         menu.Items.Add(new Separator());
 
-        var toggle = MakeItem(_active ? "关闭分流" : "开启分流", _active ? _stop : _start);
+        var toggle = MakeItem(
+            _active ? "关闭分流" : "开启分流",
+            _active ? SymbolRegular.Pause24 : SymbolRegular.Play24,
+            _active ? _stop : _start);
         toggle.IsEnabled = adminOk;
         menu.Items.Add(toggle);
 
-        menu.Items.Add(MakeItem("急救重置", _emergency));
+        menu.Items.Add(MakeItem("急救重置", SymbolRegular.Flash24, _emergency));
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("退出", _quit));
+        menu.Items.Add(MakeItem("退出", SymbolRegular.Power24, _quit));
 
         return menu;
     }
 
-    private static MenuItem MakeItem(string header, Action action)
+    /// <summary>菜单整体外观：圆角卡片、无边框、跟随主题。</summary>
+    private static void ApplyMenuStyle(ContextMenu menu)
     {
-        var item = new MenuItem { Header = header };
+        menu.Padding = new Thickness(4);
+        menu.HasDropShadow = true;
+
+        // 用资源里的卡片色做底，配合窗口透明实现接近 Win11 的观感
+        menu.SetResourceReference(Control.BackgroundProperty, "LayerStrongBrush");
+        menu.SetResourceReference(Control.BorderBrushProperty, "StrokeBrush");
+        menu.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
+
+        menu.Resources.Add(typeof(Separator), BuildSeparatorStyle());
+        menu.Template = BuildMenuTemplate();
+    }
+
+    /// <summary>分隔线：1 像素细线加左右内缩，替代默认的粗横线。</summary>
+    private static Style BuildSeparatorStyle()
+    {
+        var line = new FrameworkElementFactory(typeof(Border));
+        line.SetValue(FrameworkElement.HeightProperty, 1.0);
+        line.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 4, 8, 4));
+        line.SetResourceReference(Border.BackgroundProperty, "StrokeBrush");
+
+        var style = new Style(typeof(Separator));
+        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(Separator))
+        {
+            VisualTree = line
+        }));
+
+        return style;
+    }
+
+    private static ControlTemplate BuildMenuTemplate()
+    {
+        // Border 内必须是 ItemsPresenter，直接放 StackPanel 会触发
+        // 「无法显式修改 Panel 的 Children 集合」异常
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        border.SetValue(Border.SnapsToDevicePixelsProperty, true);
+        border.SetResourceReference(Border.BackgroundProperty, "LayerStrongBrush");
+        border.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        border.SetValue(Border.PaddingProperty, new Thickness(4));
+
+        var presenter = new FrameworkElementFactory(typeof(ItemsPresenter));
+        presenter.SetValue(ItemsPresenter.MarginProperty, new Thickness(0));
+        border.AppendChild(presenter);
+
+        return new ControlTemplate(typeof(ContextMenu))
+        {
+            VisualTree = border
+        };
+    }
+
+    private static UiMenuItem MakeItem(string header, SymbolRegular symbol, Action action)
+    {
+        var icon = new SymbolIcon
+        {
+            Symbol = symbol,
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        icon.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
+
+        var item = new UiMenuItem
+        {
+            Header = header,
+            Icon = icon,
+            Padding = new Thickness(10, 6, 10, 6)
+        };
+
         item.Click += (_, _) => action();
         return item;
     }
@@ -321,6 +442,10 @@ public sealed class TrayService : IDisposable
     [DllImport("gdi32.dll", SetLastError = true)]
     private static extern bool DeleteObject(IntPtr handle);
 }
+
+
+
+
 
 
 

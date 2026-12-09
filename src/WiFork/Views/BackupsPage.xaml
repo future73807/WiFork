@@ -12,7 +12,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBlock x:Name="CountText" Grid.Column="0" Text="共 0 个备份" FontSize="12"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{StaticResource TextSecondaryBrush}"
                        VerticalAlignment="Center" />
 
             <ui:Button x:Name="CreateButton" Grid.Column="2" Content="立即备份"
@@ -23,12 +23,12 @@
                        Click="OnOpenFolder" />
         </Grid>
 
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" MinHeight="150">
             <Grid>
                 <TextBlock x:Name="EmptyText" Text="还没有备份"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Foreground="{StaticResource TextTertiaryBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40"
                            TextWrapping="Wrap" />
 
@@ -58,5 +58,6 @@
 
     </StackPanel>
 </UserControl>
+
 
 

@@ -1,0 +1,98 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!--
+        设计系统：字号四档（12 说明 / 14 正文 / 20 强调 / 28 页面标题），
+        圆角 8 卡片 / 4 控件，控件高 32。
+        底色带半透明，配合窗口的 Acrylic 让背后内容透出来。
+    -->
+
+    <!-- 分层底色：标题栏稍深，内容区稍浅 -->
+    <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" Opacity="0.55" />
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#E9EDF3" Opacity="0.72" />
+    <SolidColorBrush x:Key="ContentBrush" Color="#F9F9F9" Opacity="0.62" />
+
+    <!-- 卡片与浮层：在白底上叠一层浅色 -->
+    <SolidColorBrush x:Key="LayerBrush" Color="#FFFFFF" Opacity="0.72" />
+    <SolidColorBrush x:Key="LayerStrongBrush" Color="#FFFFFF" Opacity="0.86" />
+    <SolidColorBrush x:Key="LayerSubtleBrush" Color="#F2F2F2" Opacity="0.66" />
+
+    <!-- 描边 -->
+    <SolidColorBrush x:Key="StrokeBrush" Color="#000000" Opacity="0.08" />
+    <SolidColorBrush x:Key="StrokeStrongBrush" Color="#000000" Opacity="0.16" />
+    <SolidColorBrush x:Key="StrokeFocusBrush" Color="#000000" Opacity="0.28" />
+
+    <!-- 文字 -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1B1B1B" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5C5C5C" />
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#8A8A8A" />
+
+    <!-- 强调与状态 -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#0F6CBD" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#115EA3" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#0F6CBD" Opacity="0.12" />
+    <SolidColorBrush x:Key="OkBrush" Color="#0E700E" />
+    <SolidColorBrush x:Key="OkSoftBrush" Color="#0E700E" Opacity="0.12" />
+    <SolidColorBrush x:Key="BadBrush" Color="#C42B1C" />
+    <SolidColorBrush x:Key="BadSoftBrush" Color="#C42B1C" Opacity="0.12" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#9D5D00" />
+    <SolidColorBrush x:Key="WarnSoftBrush" Color="#9D5D00" Opacity="0.12" />
+
+    <!-- 交互态 -->
+    <SolidColorBrush x:Key="HoverBrush" Color="#000000" Opacity="0.035" />
+    <SolidColorBrush x:Key="PressBrush" Color="#000000" Opacity="0.07" />
+
+    <!-- 字号四档 -->
+    <sys:Double x:Key="FontSizeCaption">12</sys:Double>
+    <sys:Double x:Key="FontSizeBody">14</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">20</sys:Double>
+    <sys:Double x:Key="FontSizePage">28</sys:Double>
+
+    <!-- 圆角 -->
+    <CornerRadius x:Key="RadiusCard">8</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">4</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- 阴影：卡片一层薄，浮层一层厚 -->
+    <DropShadowEffect x:Key="CardShadow" BlurRadius="2" ShadowDepth="1" Direction="270"
+                      Color="#000000" Opacity="0.10" />
+
+    <!-- 页面主标题 -->
+    <Style x:Key="PageTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource FontSizePage}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- 页面副标题 -->
+    <Style x:Key="PageSubtitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- 卡片标题 -->
+    <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+
+    <!-- 卡片说明 -->
+    <Style x:Key="CardSubStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- 卡片外框 -->
+    <Style x:Key="CardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource LayerBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
+        <Setter Property="Padding" Value="20,16" />
+    </Style>
+
+</ResourceDictionary>

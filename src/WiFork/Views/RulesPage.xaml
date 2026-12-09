@@ -17,17 +17,17 @@
                        Click="OnAdd" />
 
             <TextBlock x:Name="CountText" Grid.Column="2" Text="共 0 条规则，启用 0 条"
-                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
                        VerticalAlignment="Center" />
         </Grid>
 
         <!-- 规则列表 -->
-        <Border x:Name="RulesBox" Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border x:Name="RulesBox" Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" MinHeight="140">
             <Grid>
                 <TextBlock x:Name="RulesEmpty" Text="还没有规则"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Foreground="{StaticResource TextTertiaryBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40" />
                 <ItemsControl x:Name="RulesList" Margin="0" Visibility="Collapsed" />
             </Grid>
@@ -45,5 +45,6 @@
 
     </StackPanel>
 </UserControl>
+
 
 

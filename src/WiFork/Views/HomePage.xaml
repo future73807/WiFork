@@ -5,8 +5,8 @@
     <StackPanel>
 
         <!-- 状态卡：状态图标 + 标题 + 描述 + 开关按钮 -->
-        <Border x:Name="StatusCard" Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border x:Name="StatusCard" Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -16,15 +16,15 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
                     <Border x:Name="StatusOrb" Width="48" Height="48" CornerRadius="24"
-                            Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                            Background="{StaticResource LayerSubtleBrush}">
                         <!-- 用两条端点 + 一条折线的矢量图形，不依赖任何图标字体 -->
                         <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Canvas Width="24" Height="24">
                                 <Ellipse x:Name="OrbDotA" Canvas.Left="1" Canvas.Top="16" Width="6" Height="6"
-                                         Fill="{DynamicResource TextFillColorPrimaryBrush}" />
+                                         Fill="{StaticResource TextPrimaryBrush}" />
                                 <Ellipse x:Name="OrbDotB" Canvas.Left="17" Canvas.Top="2" Width="6" Height="6"
-                                         Fill="{DynamicResource TextFillColorPrimaryBrush}" />
-                                <Path x:Name="OrbLine" Stroke="{DynamicResource TextFillColorPrimaryBrush}"
+                                         Fill="{StaticResource TextPrimaryBrush}" />
+                                <Path x:Name="OrbLine" Stroke="{StaticResource TextPrimaryBrush}"
                                       StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                       Data="M 6.5,18.5 L 17.5,5.5" />
                             </Canvas>
@@ -34,7 +34,7 @@
                     <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="StatusTitle" Text="分流已关闭" FontSize="20" FontWeight="SemiBold" />
                         <TextBlock x:Name="StatusDesc" Text="当前所有流量按系统默认路径转发"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,2,0,0" />
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
                     </StackPanel>
                 </StackPanel>
 
@@ -54,37 +54,37 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+            <Border Grid.Column="0" Background="{StaticResource LayerBrush}"
+                    BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="生效路由" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="生效路由" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock x:Name="MetricRoutes" Text="0" FontSize="28" FontWeight="SemiBold" />
                     <TextBlock Text="实际写入系统的条目，一条规则可能展开成多条" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="2" Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+            <Border Grid.Column="2" Background="{StaticResource LayerBrush}"
+                    BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="启用规则" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="启用规则" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock x:Name="MetricRules" Text="0" FontSize="28" FontWeight="SemiBold" />
                     <TextBlock Text="规则页里勾选启用的规则数" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="4" Background="{DynamicResource ControlFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+            <Border Grid.Column="4" Background="{StaticResource LayerBrush}"
+                    BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="目标网卡" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="目标网卡" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock x:Name="MetricAdapter" Text="未指定" FontSize="16" FontWeight="SemiBold"
                                Margin="0,6,0,0" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="规则指定的网卡" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
+                               Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </Grid>
@@ -92,12 +92,12 @@
         <!-- 明细路由 -->
         <TextBlock Text="当前生效的明细路由" FontSize="14" FontWeight="SemiBold" Margin="0,20,0,10" />
 
-        <Border x:Name="RoutesBox" Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border x:Name="RoutesBox" Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="0" MinHeight="150">
             <Grid>
                 <TextBlock x:Name="RoutesEmpty" Text="暂无生效路由"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Foreground="{StaticResource TextTertiaryBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40" />
 
                 <DataGrid x:Name="RoutesGrid" AutoGenerateColumns="False" IsReadOnly="True"
@@ -116,8 +116,8 @@
         <!-- 急救 -->
         <TextBlock Text="出问题时" FontSize="14" FontWeight="SemiBold" Margin="0,20,0,10" />
 
-        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+        <Border Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                 CornerRadius="8" Padding="20,16">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -128,7 +128,7 @@
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="急救重置" FontSize="14" FontWeight="SemiBold" />
                     <TextBlock Text="路由异常、网络不通时使用：删除本程序添加的全部路由，再按最近一次备份还原。执行前会二次确认"
-                               FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap" Margin="0,2,0,0" />
                 </StackPanel>
 
@@ -140,5 +140,6 @@
 
     </StackPanel>
 </UserControl>
+
 
 

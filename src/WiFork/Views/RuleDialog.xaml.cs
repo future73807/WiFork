@@ -89,6 +89,12 @@ public partial class RuleDialog : UiFluentWindow
 
     private void UpdateHint()
     {
+        // SelectionChanged 可能在 InitializeComponent 期间就触发，此时控件还没建好
+        if (TypeHint is null)
+        {
+            return;
+        }
+
         TypeHint.Text = CurrentType switch
         {
             "cidr" => "填 198.51.100.0/24 这样的网段，会覆盖该段全部地址",
