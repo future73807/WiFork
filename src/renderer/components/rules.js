@@ -13,7 +13,7 @@ const TYPE_OPTIONS = [
 ];
 
 const TYPE_HINTS = {
-    ip: '填 198.51.100.10 或 198.51.100.10:8080。端口只用于连通性校验，分流按 IP 生效',
+    ip: '填 198.51.100.10 这样的单个地址，多个地址每行一个。带端口也可以，例如 198.51.100.10:8080',
     cidr: '填 198.51.100.0/24 这样的网段，会覆盖该段全部地址',
     domain: '每次开启时解析成 IPv4。服务端换 IP 后需重新开关'
 };
@@ -150,7 +150,6 @@ function renderRuleForm(adapters, draft, handlers) {
     const values = {
         name: state.name || '',
         targets: (state.targets || []).join('\n'),
-        port: state.port ? String(state.port) : '',
         metric: String(state.metric || 1),
         note: state.note || ''
     };
@@ -175,7 +174,7 @@ function renderRuleForm(adapters, draft, handlers) {
     const targetsArea = textArea({
         value: values.targets,
         placeholder: '每行一个，也可用空格或逗号分隔\n198.51.100.10\n198.51.100.11:8080',
-        rows: 3,
+        rows: 6,
         onInput: (event) => { values.targets = event.target.value; validate(); }
     });
 
@@ -191,13 +190,6 @@ function renderRuleForm(adapters, draft, handlers) {
             label: `${adapter.name}（${adapter.kindLabel}${adapter.gateways.length > 0 ? ' / ' + adapter.gateways[0] : ''}）`
         }))),
         value: state.adapterIndex ? String(state.adapterIndex) : ''
-    });
-
-    const portInput = textInput({
-        value: values.port,
-        placeholder: '可选',
-        type: 'number',
-        onInput: (event) => { values.port = event.target.value; }
     });
 
     const metricInput = textInput({
@@ -241,18 +233,14 @@ function renderRuleForm(adapters, draft, handlers) {
             el('div', { class: 'field-hint', text: usableAdapters.length === 0 ? '当前没有已连接的网卡' : `可用 ${usableAdapters.length} 张` })
         ]),
         el('div', { class: 'field' }, [
-            el('label', { class: 'field-label', text: '校验端口' }),
-            portInput,
-            el('div', { class: 'field-hint', text: '仅用于连通性校验' })
-        ]),
-        el('div', { class: 'field' }, [
             el('label', { class: 'field-label', text: '路由度量' }),
             metricInput,
             el('div', { class: 'field-hint', text: '越小优先级越高' })
         ]),
-        el('div', { class: 'field' }, [
+        el('div', { class: 'field span-2' }, [
             el('label', { class: 'field-label', text: '备注' }),
-            noteInput
+            noteInput,
+            el('div', { class: 'field-hint', text: '可选，会显示在规则卡片上' })
         ])
     ]));
 
@@ -270,12 +258,6 @@ function renderRuleForm(adapters, draft, handlers) {
             return { ok: false };
         }
 
-        const port = Number(values.port);
-        if (values.port && (port < 1 || port > 65535)) {
-            errorNode.textContent = '端口需在 1 到 65535 之间';
-            return { ok: false };
-        }
-
         const adapter = adapterById(adapters, adapterIndex);
         return {
             ok: true,
@@ -285,7 +267,7 @@ function renderRuleForm(adapters, draft, handlers) {
                 enabled: enabledSwitch.checked !== false,
                 type: typeSelect.value,
                 targets: parsed.targets,
-                port: Number.isFinite(port) && port > 0 ? port : 0,
+                port: 0,
                 adapterIndex,
                 adapterName: adapter ? adapter.name : '',
                 nextHop: adapter && adapter.gateways.length > 0 ? adapter.gateways[0] : '',

@@ -22,20 +22,29 @@ function readFluentIcon(name) {
     return svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim();
 }
 
-// 白底彩标：白色圆角底 + 路由图标；glyph 决定图标颜色，与托盘状态色对应
+// 程序图标（任务栏 / exe）：白底圆角 + 路由字形，Win11 应用图标都是白底无边框
 function buildSvg(inner, glyph) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
     <rect x="0" y="0" width="256" height="256" rx="52" fill="#ffffff"/>
-    <rect x="1" y="1" width="254" height="254" rx="51" fill="none" stroke="#dcdcdc" stroke-width="2"/>
-    <g transform="translate(56 56) scale(6)" fill="${glyph}" color="${glyph}">
+    <g transform="translate(44 44) scale(7)" fill="${glyph}" color="${glyph}">
         ${inner}
     </g>
 </svg>`;
 }
 
-// 托盘图标：与程序图标同一张图，只是尺寸更小，中间字形随状态变色
-function buildTraySvg(inner, glyph) {
-    return buildSvg(inner, glyph);
+// 托盘图标：托盘位只有 16-20px，官方 arrow_routing 的笔画到这个小尺寸只剩半点像素，
+// 无论怎么渲染都会糊。这里用同一语义（两端点 + 折线）单独画一个笔画粗、节点大的简化字形，
+// 再以大倍数渲染后降采样，保证小尺寸下边缘干净。
+function buildTrayGlyph(canvas, glyph) {
+    // 16 单位坐标系：两个端点半径 2.4，连线笔画 1.8
+    // 端点明显比连线粗，小尺寸下才看得出是"两个节点 + 一条通路"而不是一根胶囊
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas}" height="${canvas}" viewBox="0 0 16 16">
+    <g fill="${glyph}" stroke="${glyph}" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="4" cy="12" r="2.4" stroke="none"/>
+        <circle cx="12" cy="4" r="2.4" stroke="none"/>
+        <path d="M5.2 10.8 10.8 5.2" fill="none" stroke-width="1.8"/>
+    </g>
+</svg>`;
 }
 
 // 把若干 PNG 按 ICO 格式拼接：目录项 + 数据
@@ -121,17 +130,37 @@ async function main() {
         fs.writeFileSync(path.join(OUT_DIR, variant.file), ico);
         console.log(`图标已生成：src/assets/${variant.file}（${SIZES.join('/')}，${Math.round(ico.length / 1024)} KB）`);
 
-        // 托盘用的多尺寸 PNG：同一字形去掉白底，由主进程按缩放比例挑最合适的一张
+        // 托盘位图：用专门绘制的粗笔画字形，4 倍画布渲染后降采样，16px 才能锐利
         const traySvgPath = path.join(os.tmpdir(), 'wifork-tray-icon.svg');
-        fs.writeFileSync(traySvgPath, buildTraySvg(inner, variant.glyph), 'utf8');
-        await win.loadFile(traySvgPath);
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        const trayCanvas = 256;
+        fs.writeFileSync(traySvgPath, buildTrayGlyph(trayCanvas, variant.glyph), 'utf8');
 
-        const trayBase = await win.webContents.capturePage({ x: 0, y: 0, width: 256, height: 256 });
+        const trayWin = new BrowserWindow({
+            width: trayCanvas,
+            height: trayCanvas,
+            show: false,
+            frame: false,
+            transparent: true,
+            useContentSize: true,
+            webPreferences: { offscreen: true }
+        });
+
+        await trayWin.loadFile(traySvgPath);
+        await new Promise((resolve) => setTimeout(resolve, 320));
+
+        const trayBase = await trayWin.webContents.capturePage({
+            x: 0,
+            y: 0,
+            width: trayCanvas,
+            height: trayCanvas
+        });
+
         for (const item of TRAY_SIZES) {
-            const resized = trayBase.resize({ width: item.size, height: item.size, quality: 'best' });
-            fs.writeFileSync(path.join(OUT_DIR, `${variant.trayPrefix}-${item.size}.png`), resized.toPNG());
+            const final = trayBase.resize({ width: item.size, height: item.size, quality: 'best' });
+            fs.writeFileSync(path.join(OUT_DIR, `${variant.trayPrefix}-${item.size}.png`), final.toPNG());
         }
+
+        trayWin.destroy();
         console.log(`托盘图标已生成：src/assets/${variant.trayPrefix}-{${TRAY_SIZES.map((item) => item.size).join(',')}}.png`);
 
         // 默认那版同时留一份大图，供文档与界面预览

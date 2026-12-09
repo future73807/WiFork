@@ -392,9 +392,33 @@ body {
 
 /* ---------------------------------------------------------------- 滚动条 */
 
+/* 统一一套：细圆条、透明轨道、悬停加深
+   默认 ::-webkit-scrollbar 只在文档级生效，组件内部（多行文本、下拉列表、日志框）
+   必须各自声明，所以这里用统一变量再逐处引用 */
+:root {
+    --scrollbar-size: 10px;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.24);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.42);
+    --scrollbar-thumb-active: rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="dark"] {
+    --scrollbar-thumb: rgba(255, 255, 255, 0.28);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.46);
+    --scrollbar-thumb-active: rgba(255, 255, 255, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --scrollbar-thumb: rgba(255, 255, 255, 0.28);
+        --scrollbar-thumb-hover: rgba(255, 255, 255, 0.46);
+        --scrollbar-thumb-active: rgba(255, 255, 255, 0.6);
+    }
+}
+
 ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
 }
 
 ::-webkit-scrollbar-track {
@@ -402,19 +426,73 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--stroke-strong);
+    background: var(--scrollbar-thumb);
     border-radius: 999px;
     border: 3px solid transparent;
     background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: var(--stroke-focus);
+    background: var(--scrollbar-thumb-hover);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:active {
+    background: var(--scrollbar-thumb-active);
     border: 3px solid transparent;
     background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+/* 组件内部的滚动条：多行文本、下拉浮层、日志框、内容区 */
+fluent-textarea::part(control),
+fluent-textarea::part(root),
+.select-popup,
+.log-box,
+.page {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+fluent-textarea::part(control)::-webkit-scrollbar,
+fluent-textarea::part(root)::-webkit-scrollbar,
+.select-popup::-webkit-scrollbar,
+.log-box::-webkit-scrollbar,
+.page::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+}
+
+fluent-textarea::part(control)::-webkit-scrollbar-thumb,
+fluent-textarea::part(root)::-webkit-scrollbar-thumb,
+.select-popup::-webkit-scrollbar-thumb,
+.log-box::-webkit-scrollbar-thumb,
+.page::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+}
+
+fluent-textarea::part(control)::-webkit-scrollbar-thumb:hover,
+fluent-textarea::part(root)::-webkit-scrollbar-thumb:hover,
+.select-popup::-webkit-scrollbar-thumb:hover,
+.log-box::-webkit-scrollbar-thumb:hover,
+.page::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+}
+
+fluent-textarea::part(control)::-webkit-scrollbar-track,
+fluent-textarea::part(root)::-webkit-scrollbar-track,
+.select-popup::-webkit-scrollbar-track,
+.log-box::-webkit-scrollbar-track,
+.page::-webkit-scrollbar-track {
     background: transparent;
 }
 
@@ -624,6 +702,18 @@ fluent-button .btn-content svg {
 .rule-toolbar fluent-button,
 .rule-tools fluent-button {
     flex: 0 0 auto;
+}
+
+/* Fluent 多行文本：内部 root 默认被限制成 288px，必须显式放开才能铺满整行 */
+fluent-textarea::part(root) {
+    width: 100%;
+    min-width: 0;
+    min-height: 128px;
+}
+
+fluent-textarea::part(control) {
+    width: 100%;
+    min-width: 0;
 }
 
 /* Fluent 输入框、多行文本：与按钮、下拉同高同宽 */
@@ -1373,7 +1463,7 @@ fluent-textarea {
 }
 
 .dialog.is-wide {
-    width: 720px;
+    width: 820px;
 }
 
 .dialog-title {
