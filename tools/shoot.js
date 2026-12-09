@@ -101,7 +101,7 @@ async function main() {
         await capture(page);
     }
 
-    // 额外抓取规则编辑表单
+    // 额外抓取规则编辑弹窗
     if (PAGES.includes('rules')) {
         await selectPage('rules');
         const clicked = await win.webContents.executeJavaScript(`

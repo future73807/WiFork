@@ -92,14 +92,6 @@ function renderAbout(root, data, handlers, options) {
         })
     ]));
 
-    behaviorList.appendChild(el('div', { class: 'row-between' }, [
-        el('div', {}, [
-            el('div', { text: '退出时清理路由' }),
-            el('div', { class: 'tiny', text: '始终生效，不留孤儿路由' })
-        ]),
-        toggleSwitch({ checked: true, disabled: true })
-    ]));
-
     behaviorCard.appendChild(behaviorList);
     root.appendChild(behaviorCard);
 

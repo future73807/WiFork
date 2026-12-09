@@ -181,7 +181,7 @@ function checkRenderer() {
     if (!html.includes('styles.css')) {
         fail('index.html 未引入 styles.css');
     }
-    const styleTokens = ['--bg-canvas', '--bg-surface', '--accent', 'card', 'rule-row', 'adapter-grid', 'toast', 'dialog'];
+    const styleTokens = ['--tint', '--layer', '--accent', 'card', 'rule-row', 'adapter-grid', 'toast', 'dialog', 'disclosure'];
     for (const token of styleTokens) {
         if (!css.includes(token)) {
             fail(`styles.css 缺少布局要素：${token}`);

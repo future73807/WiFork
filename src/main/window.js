@@ -1,12 +1,21 @@
-// window.js - 主窗口创建与 WinUI 外观
-// 无边框自绘标题栏，深色偏好交由 CSS 的 prefers-color-scheme 处理
+// window.js - 主窗口创建与 Win11 外观
+// 用系统亚克力材质让窗口背后的内容模糊，而不是模糊窗口自身内容
 
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { BrowserWindow, nativeTheme } = require('electron');
 
 const MIN_WIDTH = 1040;
 const MIN_HEIGHT = 680;
+
+// 亚克力 / Mica 需要 Windows 11（内部版本 22000 起）
+function supportsMica() {
+    if (process.platform !== 'win32') { return false; }
+    const parts = os.release().split('.');
+    const build = Number(parts[2] || 0);
+    return build >= 22000;
+}
 
 // 开发态用 build/icon.ico；打包后由可执行文件自带的图标接管
 function resolveAppIcon() {
@@ -24,8 +33,9 @@ function resolveAppIcon() {
 
 function createWindow(options) {
     const opts = options || {};
+    const mica = supportsMica();
 
-    const win = new BrowserWindow({
+    const winOptions = {
         width: 1180,
         height: 760,
         minWidth: MIN_WIDTH,
@@ -33,7 +43,6 @@ function createWindow(options) {
         show: false,
         frame: false,
         icon: resolveAppIcon(),
-        backgroundColor: '#f3f3f3',
         titleBarStyle: 'hidden',
         autoHideMenuBar: true,
         webPreferences: {
@@ -43,7 +52,20 @@ function createWindow(options) {
             sandbox: false,
             spellcheck: false
         }
-    });
+    };
+
+    if (mica) {
+        // 亚克力由系统合成器完成：窗口透明，背后的桌面被模糊
+        winOptions.backgroundMaterial = 'acrylic';
+        winOptions.transparent = true;
+        winOptions.backgroundColor = '#00000000';
+    }
+    else {
+        // 不支持时退回不透明底色，避免全透明导致不可读
+        winOptions.backgroundColor = nativeTheme.shouldUseDarkColors ? '#1f1f1f' : '#f3f3f3';
+    }
+
+    const win = new BrowserWindow(winOptions);
 
     win.setMenuBarVisibility(false);
     win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
@@ -56,15 +78,15 @@ function createWindow(options) {
         }
     });
 
-    // 启动时把当前主题同步给渲染进程
+    // 启动时把当前主题与材质能力同步给渲染进程
     win.webContents.on('did-finish-load', () => {
         const dark = nativeTheme.shouldUseDarkColors;
-        win.webContents.send('theme:system', { dark });
+        win.webContents.send('theme:system', { dark, mica });
     });
 
     nativeTheme.on('updated', () => {
         if (win.isDestroyed()) { return; }
-        win.webContents.send('theme:system', { dark: nativeTheme.shouldUseDarkColors });
+        win.webContents.send('theme:system', { dark: nativeTheme.shouldUseDarkColors, mica });
     });
 
     return win;

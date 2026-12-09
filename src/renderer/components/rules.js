@@ -354,23 +354,6 @@ function renderAdapterCard(adapter, usedIndexes, handlers) {
     return card;
 }
 
-function renderAdapterGroup(title, items, usedIndexes, handlers) {
-    if (items.length === 0) { return null; }
-
-    const grid = el('div', { class: 'adapter-grid' });
-    for (const adapter of items) {
-        grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
-    }
-
-    return el('div', { class: 'adapter-group' }, [
-        el('div', { class: 'adapter-group-title' }, [
-            el('span', { text: title }),
-            el('span', { class: 'adapter-group-count', text: `${items.length} 张` })
-        ]),
-        grid
-    ]);
-}
-
 /* ---------------------------------------------------------------- 页面 */
 
 function renderRules(root, data, handlers, options) {
@@ -405,28 +388,42 @@ function renderRules(root, data, handlers, options) {
         root.appendChild(list);
     }
 
-    // 网卡：物理优先直接展示，虚拟折叠
+    // 网卡：一个总标题下分物理与虚拟，虚拟可折叠
     const usedIndexes = new Set(data.rules.map((item) => item.adapterIndex).filter(Boolean));
     const physical = data.adapters.filter((item) => item.category === 'physical');
     const virtual = data.adapters.filter((item) => item.category !== 'physical');
 
-    root.appendChild(el('div', { class: 'section-label is-spaced', text: `本机网卡（物理 ${physical.length} 张，虚拟 ${virtual.length} 张）` }));
+    root.appendChild(el('div', {
+        class: 'section-label is-spaced',
+        text: `本机网卡（物理 ${physical.length} 张，虚拟 ${virtual.length} 张）`
+    }));
 
-    const physicalGroup = renderAdapterGroup('物理网卡', physical, usedIndexes, handlers);
-    if (physicalGroup) { root.appendChild(physicalGroup); }
+    if (physical.length > 0) {
+        const grid = el('div', { class: 'adapter-grid' });
+        for (const adapter of physical) {
+            grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
+        }
+        root.appendChild(grid);
+    }
     else {
         root.appendChild(emptyState('没有物理网卡', '请确认网卡驱动正常', 'plug'));
     }
 
     if (virtual.length > 0) {
-        const details = el('details', { class: 'adapter-virtual' }, [
-            el('summary', { text: `虚拟 / 系统网卡（${virtual.length} 张）` })
+        const details = el('details', { class: 'disclosure', style: { 'margin-top': '16px' } }, [
+            el('summary', {}, [
+                el('span', { text: '虚拟 / 系统网卡' }),
+                el('span', { class: 'disclosure-count', text: `${virtual.length} 张` })
+            ])
         ]);
-        const grid = el('div', { class: 'adapter-grid', style: { 'margin-top': '10px' } });
+
+        const body = el('div', { class: 'disclosure-body' });
+        const grid = el('div', { class: 'adapter-grid' });
         for (const adapter of virtual) {
             grid.appendChild(renderAdapterCard(adapter, usedIndexes, handlers));
         }
-        details.appendChild(grid);
+        body.appendChild(grid);
+        details.appendChild(body);
         root.appendChild(details);
     }
 }
