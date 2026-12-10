@@ -66,7 +66,9 @@
     <!-- 圆角：卡片 8 / 控件 4 / 药丸 999 -->
     <CornerRadius x:Key="RadiusCard">8</CornerRadius>
     <CornerRadius x:Key="RadiusControl">4</CornerRadius>
-    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+    <!-- 胶囊圆角：取胶囊实际高度的一半（标签高 23 → 11.5）。
+         WPF 不会把过大值裁到半高，写 999 会把圆角画成畸形弧。 -->
+    <CornerRadius x:Key="RadiusPill">11.5</CornerRadius>
 
     <!-- 控件高度：与旧版 control-h 一致 -->
     <sys:Double x:Key="ControlHeight">32</sys:Double>
@@ -177,7 +179,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border Background="{StaticResource ScrollThumbBrush}" CornerRadius="999" />
+                    <!-- 滑块视觉宽 4px（轨道 10 减左右内缩 3），圆角取宽的一半 -->
+                    <Border Background="{StaticResource ScrollThumbBrush}" CornerRadius="2" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

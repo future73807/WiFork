@@ -183,8 +183,9 @@
                     </Button>
                 </StackPanel>
 
-                <!-- 权限铭牌：26 高 / 内边距 12 / 右侧留 14 避开窗口按钮 -->
-                <Border x:Name="PermChip" Height="26" CornerRadius="999" Padding="12,0"
+                <!-- 权限铭牌：高 26 / 内边距 12 / 圆角 13（= 高的一半）；
+                     WPF 不会把 999 裁到半高，写大了会把圆角画成畸形弧 -->
+                <Border x:Name="PermChip" Height="26" CornerRadius="13" Padding="12,0"
                         Margin="0,0,152,0" HorizontalAlignment="Right" VerticalAlignment="Center"
                         Background="{StaticResource OkSoftBrush}" IsHitTestVisible="False">
                     <TextBlock x:Name="PermChipText" Text="管理员" FontSize="12" LineHeight="19" FontWeight="Medium"

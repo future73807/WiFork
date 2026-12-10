@@ -47,9 +47,12 @@
                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <Border x:Name="AdminChip" Grid.Column="1" Background="#1E0E700E" CornerRadius="999"
-                        Padding="12,4" VerticalAlignment="Center">
-                    <TextBlock x:Name="AdminChipText" Text="正常" FontSize="12" LineHeight="19" Foreground="#0E700E" />
+                <!-- 权限胶囊：与标题栏那个同一尺寸（高 26、圆角 13），旧版两处共用 .perm-chip -->
+                <Border x:Name="AdminChip" Grid.Column="1" Height="26" CornerRadius="13"
+                        Background="{StaticResource OkSoftBrush}" Padding="12,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="AdminChipText" Text="正常" FontSize="12" LineHeight="19"
+                               FontWeight="Medium" Foreground="{StaticResource OkBrush}"
+                               VerticalAlignment="Center" />
                 </Border>
 
                 <Button x:Name="RelaunchButton" Grid.Column="1" Style="{StaticResource BtnPrimary}"

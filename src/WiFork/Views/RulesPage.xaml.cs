@@ -457,14 +457,19 @@ public partial class RulesPage : UserControl
             Background = (Brush)FindResource(background),
             BorderBrush = border,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(999),
-            Padding = new Thickness(8, 1, 8, 1),
+            // 旧版 .chip：12px 文字 + 上下 1px + 边框 1px = 23 高，圆角取一半；
+            // WPF 不会把 999 裁到半高，写大了圆角会变成畸形弧
+            Height = 23,
+            CornerRadius = new CornerRadius(11.5),
+            Padding = new Thickness(8, 0, 8, 0),
             Margin = new Thickness(0, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = text,
                 FontSize = 12,
+                LineHeight = 19,
+                VerticalAlignment = VerticalAlignment.Center,
                 Foreground = (Brush)FindResource(foreground)
             }
         };
