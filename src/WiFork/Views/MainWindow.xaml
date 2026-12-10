@@ -135,9 +135,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ===== 标题栏：48 高，左 20，半透明底（亚克力从这里透出来） ===== -->
-        <Border Grid.Row="0" Height="48" Background="{StaticResource TitleBarBrush}"
-                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
+        <!-- ===== 标题栏：48 高，左 20，半透明底（亚克力从这里透出来）
+             不画底边线：标题栏与内容区靠透明度差自然分层，
+             再画一条 8% 黑的细线会被看成一条缝。 ===== -->
+        <Border Grid.Row="0" Height="48" Background="{StaticResource TitleBarBrush}">
             <Grid>
                 <!-- TitleBar 必须透明：它默认会自己铺一层主题底色，会和外面的半透明底形成色块接缝 -->
                 <ui:TitleBar Height="48" Background="Transparent" BorderThickness="0"

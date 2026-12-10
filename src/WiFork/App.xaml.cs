@@ -116,7 +116,6 @@ public partial class App : Application
         var resources = Application.Current.Resources;
 
         var titleBar = Opacity(resources, "TitleBarBrush");
-        var shell = Opacity(resources, "ShellBrush");
         var content = Opacity(resources, "ContentBrush");
 
         // 透明度 = 1 - 不透明度
@@ -128,10 +127,10 @@ public partial class App : Application
         {
             "亚克力分层（窗口 WindowBackdropType=Acrylic，内容由 DWM 模糊合成）",
             string.Empty,
-            $"标题栏  TitleBarBrush  不透明度 {titleBar:F2}  透出 {titleBarSee:P1}",
-            $"侧栏    ShellBrush     不透明度 {shell:F2}  透出 {1 - shell:P1}",
-            $"内容区  ContentBrush   不透明度 {content:F2}  透出 {contentSee:P1}",
+            $"标题栏        TitleBarBrush  不透明度 {titleBar:F2}  透出 {titleBarSee:P1}",
+            $"侧栏 + 内容区  ContentBrush   不透明度 {content:F2}  透出 {contentSee:P1}",
             string.Empty,
+            "侧栏与内容区共用同一个底（旧版 .app-body 只有 content-bg），所以两者之间没有分界。",
             $"标题栏透出 / 内容区透出 = {ratio:F2} : 1（要求 4 : 1）",
             $"判定：{Math.Abs(ratio - 4) <= 0.6}",
             string.Empty,
@@ -219,6 +218,11 @@ public partial class App : Application
         lines.Add(string.Empty);
         lines.Add("--- 原生菜单构造自检 ---");
         lines.AddRange(tray.CheckNativeMenu(false));
+
+        // 全链路自检：把右键弹出时会走到的 P/Invoke 全跑一遍，
+        // 避免再出现「DLL 声明写错，一点就 EntryPointNotFoundException」这种问题
+        lines.Add(string.Empty);
+        lines.AddRange(tray.SelfCheck());
 
         File.WriteAllLines(Path.Combine(dir, "tray-menu.txt"), lines);
     }

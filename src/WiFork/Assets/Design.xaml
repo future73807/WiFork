@@ -8,15 +8,12 @@
         标题栏半透明（能透出后方内容的模糊），内容区接近不透明（保证文字可读）。
     -->
 
-    <!-- 标题栏：透 45%，亚克力的模糊在主窗口顶部明显可见 -->
+    <!-- 标题栏：透 45%，亚克力的模糊在这一层最明显 -->
     <SolidColorBrush x:Key="TitleBarBrush" Color="#E9EDF3" Opacity="0.55" />
 
-    <!-- 侧栏与内容区：也走高斯模糊，但透出程度只有标题栏的 1/4（约 11%） -->
-    <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" Opacity="0.89" />
-
-    <!-- 内容区：不透明。卡片之间只有 12px 间距，底色一旦半透明就会在每道缝里
-         透出桌面颜色，形成一条条色带；旧版这里是实色 #F9F9F9。 -->
-    <SolidColorBrush x:Key="ContentBrush" Color="#F9F9F9" />
+    <!-- 内容区 + 侧栏：透 11%，恰好是标题栏 45% 的 1/4。
+         旧版 .app-body 整块用 content-bg，侧栏与内容区共用同一个底，没有分界。 -->
+    <SolidColorBrush x:Key="ContentBrush" Color="#F9F9F9" Opacity="0.89" />
 
     <!-- 卡片与浮层：不透明，保证正文清晰 -->
     <SolidColorBrush x:Key="LayerBrush" Color="#FFFFFF" />

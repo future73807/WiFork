@@ -191,6 +191,89 @@ public sealed class TrayService : IDisposable
         return GetMenuItemInfo(menu, (uint)id, false, ref info) ? info.fType : 0;
     }
 
+    /// <summary>
+    /// 托盘全链路自检：把弹出菜单时会走到的 P/Invoke 全部跑一遍。
+    /// 之前 GetTextExtentPoint32 等 4 个 GDI 函数被误声明成 user32.dll，
+    /// 右键一点就抛 EntryPointNotFoundException；这里能提前发现同类错误。
+    /// </summary>
+    public IReadOnlyList<string> SelfCheck()
+    {
+        var lines = new List<string> { "--- 托盘自检 ---" };
+
+        // 1. GDI 文本测量（MeasureMenuItem 用）
+        try
+        {
+            var width = MeasureTextWidth("显示主界面");
+            lines.Add($"  文本测量：正常（\"显示主界面\" 宽 {width}px）");
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"  文本测量：失败 {ex.GetType().Name}");
+        }
+
+        // 2. 系统菜单字体（GetMenuFont 用 SystemParametersInfo + CreateFontIndirect）
+        try
+        {
+            var font = GetMenuFont();
+            if (font != IntPtr.Zero)
+            {
+                DeleteObject(font);
+                lines.Add("  系统菜单字体：正常");
+            }
+            else
+            {
+                lines.Add("  系统菜单字体：取到空句柄");
+            }
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"  系统菜单字体：失败 {ex.GetType().Name}");
+        }
+
+        // 3. 系统配色与画刷（DrawMenuItem 用）
+        try
+        {
+            var brush = GetSysColorBrush(COLOR_MENU);
+            lines.Add($"  系统配色：正常（菜单底色 {GetSysColor(COLOR_MENU)}）");
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"  系统配色：失败 {ex.GetType().Name}");
+        }
+
+        // 4. 矢量图标转 HICON（AddItem 用）
+        try
+        {
+            var icon = CreateIconFromGeometry("IconHome");
+            if (icon != IntPtr.Zero)
+            {
+                DestroyIcon(icon);
+                lines.Add("  菜单图标：正常（矢量图转 16px HICON）");
+            }
+            else
+            {
+                lines.Add("  菜单图标：生成失败");
+            }
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"  菜单图标：失败 {ex.GetType().Name}");
+        }
+
+        // 5. DPI 读取（ShowNativeMenu 用）
+        try
+        {
+            var scale = GetDpiForWindowSafe(_source.Handle);
+            lines.Add($"  DPI 缩放：{scale:F2}");
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"  DPI 读取失败：{ex.GetType().Name}");
+        }
+
+        return lines;
+    }
+
     private void ApplyIcon(bool active)
     {
         var path = _iconPath(active);
@@ -826,13 +909,15 @@ public sealed class TrayService : IDisposable
     [DllImport("user32.dll")]
     private static extern int GetSysColor(int index);
 
-    [DllImport("user32.dll")]
+    // 以下 4 个是 GDI 函数，导出在 gdi32.dll。
+    // 之前误写成 user32.dll，点击托盘弹出菜单时会抛 EntryPointNotFoundException。
+    [DllImport("gdi32.dll")]
     private static extern int SetTextColor(IntPtr hdc, int color);
 
-    [DllImport("user32.dll")]
+    [DllImport("gdi32.dll")]
     private static extern int SetBkMode(IntPtr hdc, int mode);
 
-    [DllImport("user32.dll")]
+    [DllImport("gdi32.dll")]
     private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -841,7 +926,7 @@ public sealed class TrayService : IDisposable
     [DllImport("user32.dll")]
     private static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr icon, int width, int height, int istep, IntPtr brush, int flags);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
     private static extern bool GetTextExtentPoint32(IntPtr hdc, string text, int count, ref SIZE size);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
