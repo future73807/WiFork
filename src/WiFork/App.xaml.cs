@@ -67,6 +67,59 @@ public partial class App : Application
         {
             await CaptureShotsAsync(shotDir);
         }
+
+        // --probe-buttons <文件>：写出三个标题栏按钮的屏幕坐标，供自动化点击测试使用
+        var probeFile = ReadArg("--probe-buttons");
+        if (!string.IsNullOrEmpty(probeFile))
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            MainWindowRef.WriteButtonProbe(probeFile);
+        }
+
+        // --self-test-caption <文件>：进程内触发三个标题栏按钮，记录状态变化后退出
+        var captionFile = ReadArg("--self-test-caption");
+        if (!string.IsNullOrEmpty(captionFile))
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var lines = MainWindowRef.RunCaptionButtonSelfTest().ToList();
+
+            // 附上按钮的可点击性与层级，这与状态变化是两件独立的事，都要看
+            lines.Add(string.Empty);
+            lines.AddRange(DescribeCaptionButtons());
+
+            File.WriteAllLines(captionFile, lines);
+
+            IsQuitting = true;
+            Shutdown();
+        }
+    }
+
+    /// <summary>描述三个标题栏按钮的可点击性、层级与父级。</summary>
+    private static IEnumerable<string> DescribeCaptionButtons()
+    {
+        var window = MainWindowRef;
+        if (window is null)
+        {
+            yield break;
+        }
+
+        yield return "按钮可点击性：";
+
+        var buttons = new (string Name, System.Windows.Controls.Button Button)[]
+        {
+            ("最小化", window.MinimizeButton),
+            ("最大化", window.MaximizeButton),
+            ("关闭  ", window.CloseButton)
+        };
+
+        foreach (var (name, button) in buttons)
+        {
+            var chrome = System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button);
+            var z = System.Windows.Controls.Panel.GetZIndex(button);
+            var parent = System.Windows.Media.VisualTreeHelper.GetParent(button)?.GetType().Name ?? "无";
+            yield return $"  {name}  chrome可点={chrome}  启用={button.IsEnabled}  可见={button.IsVisible}  ZIndex={z}  父级={parent}";
+        }
     }
 
     /// <summary>逐页渲染截图后退出。</summary>
@@ -97,6 +150,10 @@ public partial class App : Application
         // 亚克力的模糊由 DWM 合成，截图抓不到；把实际使用的透明度写成报告，
         // 用数值证明「内容区与侧栏的透明度是标题栏的 1/4」。
         WriteTransparencyReport(dir);
+
+        // 标题栏被 WindowChrome 当成非客户区，按钮必须标记 IsHitTestVisibleInChrome，
+        // 否则点击在系统层就被吞掉。这里把实际状态写出来，便于机器校验。
+        WriteWindowChromeReport(dir);
 
         // 新增规则弹窗另外是一级界面，也截一张
         await RenderRuleDialogAsync(dir);
@@ -225,6 +282,101 @@ public partial class App : Application
         lines.AddRange(tray.SelfCheck());
 
         File.WriteAllLines(Path.Combine(dir, "tray-menu.txt"), lines);
+    }
+
+    /// <summary>
+    /// 把 WindowChrome 的实际状态与三个标题栏按钮的可点击性写出来。
+    /// 标题栏在 ExtendsContentIntoTitleBar 下属于非客户区，鼠标消息由系统优先处理；
+    /// 只有标记了 IsHitTestVisibleInChrome 的元素才会收到点击。
+    /// </summary>
+    private void WriteWindowChromeReport(string dir)
+    {
+        if (MainWindowRef is null)
+        {
+            return;
+        }
+
+        var window = MainWindowRef;
+        var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(window);
+
+        var lines = new List<string>
+        {
+            "标题栏可点击性检查（ExtendsContentIntoTitleBar = True）",
+            string.Empty,
+            chrome is null
+                ? "WindowChrome：未设置（无自定义 chrome 时按钮可直接点击）"
+                : $"WindowChrome：CaptionHeight = {chrome.CaptionHeight}，"
+                  + $"ResizeBorderThickness = {chrome.ResizeBorderThickness}",
+            string.Empty,
+            "按钮状态："
+        };
+
+        var buttons = new (string Name, System.Windows.Controls.Button Button)[]
+        {
+            ("最小化 MinimizeButton", window.MinimizeButton),
+            ("最大化 MaximizeButton", window.MaximizeButton),
+            ("关闭   CloseButton", window.CloseButton)
+        };
+
+        // z-order 与可见性：标题栏控件若在按钮之上，会把点击当成拖动窗口
+        lines.Add(string.Empty);
+        lines.Add("层级检查（Panel.ZIndex 越大越靠上，后声明的同级元素也靠上）：");
+
+        foreach (var (name, button) in buttons)
+        {
+            var zIndex = System.Windows.Controls.Panel.GetZIndex(button);
+            var parent = System.Windows.Media.VisualTreeHelper.GetParent(button);
+            var parentType = parent?.GetType().Name ?? "无";
+            lines.Add($"  {name}  ZIndex={zIndex}  父级={parentType}");
+        }
+
+        var allOk = true;
+
+        foreach (var (name, button) in buttons)
+        {
+            var inChrome = System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button);
+            var enabled = button.IsEnabled;
+            var visible = button.IsVisible;
+
+            // 真实命中测试：把按钮中心换算到窗口坐标，看命中的是谁
+            var hit = "未命中";
+            try
+            {
+                var center = button.TransformToAncestor(window)
+                    .Transform(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+                var result = System.Windows.Media.VisualTreeHelper.HitTest(window, center);
+
+                if (result?.VisualHit is System.Windows.DependencyObject hitObject)
+                {
+                    // 命中的可能是按钮内部的 Path/Canvas，往上找 Button
+                    var current = hitObject;
+                    while (current is not null and not System.Windows.Controls.Button)
+                    {
+                        current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+                    }
+
+                    hit = current is System.Windows.Controls.Button target
+                        ? $"命中 {(ReferenceEquals(target, button) ? "本按钮" : "其它按钮")}"
+                        : $"被 {hitObject.GetType().Name} 挡住";
+                }
+            }
+            catch (Exception ex)
+            {
+                hit = $"命中测试失败 {ex.GetType().Name}";
+            }
+
+            var ok = inChrome && enabled && visible && hit == "命中 本按钮";
+            allOk &= ok;
+
+            lines.Add($"  {name}  可点击={inChrome}  启用={enabled}  可见={visible}  {hit}  判定={(ok ? "通过" : "不通过")}");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：IsHitTestVisibleInChrome=False 时，点击会被系统当成拖动窗口，Click 事件永远不触发。");
+
+        File.WriteAllLines(Path.Combine(dir, "window-chrome.txt"), lines);
     }
 
     /// <summary>读取命令行参数值，形如 --page rules。</summary>

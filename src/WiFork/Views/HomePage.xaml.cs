@@ -29,6 +29,14 @@ public partial class HomePage : UserControl
         Loaded += async (_, _) => await RefreshAsync();
     }
 
+    /// <summary>「开启分流」按钮的屏幕中心点，供自动化点击测试当对照点使用。</summary>
+    public Point GetToggleCenterOnScreen()
+    {
+        UpdateLayout();
+        return ToggleButton.PointToScreen(
+            new Point(ToggleButton.ActualWidth / 2, ToggleButton.ActualHeight / 2));
+    }
+
     public async Task RefreshAsync()
     {
         var status = await _services.Split.GetStatusAsync();
