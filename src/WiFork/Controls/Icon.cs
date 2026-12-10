@@ -54,6 +54,14 @@ public sealed class Icon : FrameworkElement
         set => SetValue(SizeProperty, value);
     }
 
+    public Icon()
+    {
+        // 默认居中：放在横向 StackPanel 里时，如果不指定对齐，
+        // FrameworkElement 会被拉伸到整行高度、图形从顶部开始画，看起来就和文字错位。
+        VerticalAlignment = VerticalAlignment.Center;
+        HorizontalAlignment = HorizontalAlignment.Center;
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         var size = Size is > 0 and var value ? value : DesignGrid;

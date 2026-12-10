@@ -62,6 +62,14 @@ public sealed class TrayService : IDisposable
     private const int ID_EMERGENCY = 3;
     private const int ID_QUIT = 4;
 
+    // 菜单项尺寸：对齐 Win11 托盘菜单（项高 32、图标 16、左缩进 12、图标与文字间距 12）
+    private const int ItemHeight = 32;
+    private const int SeparatorHeight = 9;
+    private const int IconSize = 16;
+    private const int IconLeft = 12;
+    private const int TextGap = 12;
+    private const int RightPadding = 28;
+
     private readonly HwndSource _source;
     private readonly Action _showWindow;
     private readonly Action _start;
@@ -271,6 +279,25 @@ public sealed class TrayService : IDisposable
             lines.Add($"  DPI 读取失败：{ex.GetType().Name}");
         }
 
+        // 6. 分隔线画刷（DrawSeparator 用 CreateSolidBrush）
+        try
+        {
+            var brush = CreateSolidBrush(IsDark() ? 0x003C3C3C : 0x00E5E5E5);
+            if (brush != IntPtr.Zero)
+            {
+                DeleteObject(brush);
+                lines.Add($"  分隔线画刷：正常（{(IsDark() ? "深色" : "浅色")}主题）");
+            }
+            else
+            {
+                lines.Add("  分隔线画刷：创建失败");
+            }
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"  分隔线画刷：失败 {ex.GetType().Name}");
+        }
+
         return lines;
     }
 
@@ -408,7 +435,11 @@ public sealed class TrayService : IDisposable
         AppendMenu(menu, MF_OWNERDRAW | (enabled ? 0 : MF_GRAYED), id, text);
     }
 
-    /// <summary>量高：固定 32px 高，宽度 = 图标区 + 文字宽 + 右侧留白。</summary>
+    /// <summary>
+    /// 量高：普通项高 32，分隔线高 9。
+    /// owner-draw 菜单里分隔线也会发 WM_MEASUREITEM，itemID 为 0；
+    /// 不单独处理会按普通项的尺寸量成一个大空白块。
+    /// </summary>
     private void MeasureMenuItem(IntPtr lParam)
     {
         var info = Marshal.PtrToStructure<MEASUREITEMSTRUCT>(lParam);
@@ -417,19 +448,28 @@ public sealed class TrayService : IDisposable
             return;
         }
 
+        // itemID == 0 即分隔线
+        if (info.itemID == 0)
+        {
+            info.itemWidth = 1;
+            info.itemHeight = Scale(SeparatorHeight);
+            Marshal.StructureToPtr(info, lParam, false);
+            return;
+        }
+
         if (!_entries.TryGetValue(info.itemID, out var entry))
         {
-            info.itemWidth = 180;
-            info.itemHeight = Scale(32);
+            info.itemWidth = Scale(180);
+            info.itemHeight = Scale(ItemHeight);
             Marshal.StructureToPtr(info, lParam, false);
             return;
         }
 
         var textWidth = MeasureTextWidth(entry.Text);
-        var width = Scale(12) + Scale(16) + Scale(12) + textWidth + Scale(28);
+        var width = Scale(IconLeft) + Scale(IconSize) + Scale(TextGap) + textWidth + Scale(RightPadding);
 
-        info.itemWidth = Math.Max(width, Scale(160));
-        info.itemHeight = Scale(32);
+        info.itemWidth = Math.Max(width, Scale(180));
+        info.itemHeight = Scale(ItemHeight);
 
         Marshal.StructureToPtr(info, lParam, false);
     }
@@ -440,6 +480,13 @@ public sealed class TrayService : IDisposable
         var info = Marshal.PtrToStructure<DRAWITEMSTRUCT>(lParam);
         if (info.CtlType != ODT_MENU || info.hDC == IntPtr.Zero)
         {
+            return;
+        }
+
+        // itemID == 0 是分隔线：画一条浅灰细线，左右缩进，不画文字和图标
+        if (info.itemID == 0)
+        {
+            DrawSeparator(info);
             return;
         }
 
@@ -466,14 +513,14 @@ public sealed class TrayService : IDisposable
         // 图标
         if (entry.Icon != IntPtr.Zero)
         {
-            var iconSize = Scale(16);
-            var x = info.left + Scale(12);
+            var iconSize = Scale(IconSize);
+            var x = info.left + Scale(IconLeft);
             var y = info.top + (info.bottom - info.top - iconSize) / 2;
 
             if (disabled && !selected)
             {
-                // 灰态用一层半透明遮罩模拟系统样式
-                DrawStateIcon(info.hDC, x, y, iconSize);
+                // 灰态用一层底色盖住，接近系统禁用观感
+                DrawDisabledIcon(info.hDC, x, y, iconSize);
             }
             else
             {
@@ -489,7 +536,7 @@ public sealed class TrayService : IDisposable
 
         var textRect = new RECT
         {
-            left = info.left + Scale(12) + Scale(16) + Scale(12),
+            left = info.left + Scale(IconLeft) + Scale(IconSize) + Scale(TextGap),
             top = info.top,
             right = info.right - Scale(8),
             bottom = info.bottom
@@ -502,12 +549,54 @@ public sealed class TrayService : IDisposable
         DeleteObject(font);
     }
 
-    /// <summary>灰态图标：先盖一层底色再半透明绘制，接近系统禁用效果。</summary>
-    private static void DrawStateIcon(IntPtr hdc, int x, int y, int size)
+    /// <summary>
+    /// 画分隔线：一条 1px 浅灰横线，左右各缩进 12。
+    /// 颜色跟随明暗主题，浅色主题约 #E5E5E5，深色约 #3C3C3C。
+    /// </summary>
+    private void DrawSeparator(DRAWITEMSTRUCT info)
+    {
+        // 先铺菜单底色，避免残留上一次绘制的内容
+        var rect = new RECT
+        {
+            left = info.left,
+            top = info.top,
+            right = info.right,
+            bottom = info.bottom
+        };
+        FillRect(info.hDC, ref rect, GetSysColorBrush(COLOR_MENU));
+
+        var dark = IsDark();
+        var color = dark ? 0x003C3C3C : 0x00E5E5E5;
+
+        // COLORREF 是 0x00BBGGRR，上面两值已按该顺序排好
+        var brush = CreateSolidBrush(color);
+
+        if (brush == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // 线放在分隔区域的垂直中间
+        var lineY = info.top + (info.bottom - info.top) / 2;
+        var inset = Scale(12);
+
+        var line = new RECT
+        {
+            left = info.left + inset,
+            top = lineY,
+            right = info.right - inset,
+            bottom = lineY + 1
+        };
+
+        FillRect(info.hDC, ref line, brush);
+        DeleteObject(brush);
+    }
+
+    /// <summary>灰态图标：先用菜单底色盖掉，再以 50% 强度重绘，接近系统禁用观感。</summary>
+    private static void DrawDisabledIcon(IntPtr hdc, int x, int y, int size)
     {
         var rect = new RECT { left = x, top = y, right = x + size, bottom = y + size };
-        var brush = GetSysColorBrush(COLOR_MENU);
-        FillRect(hdc, ref rect, brush);
+        FillRect(hdc, ref rect, GetSysColorBrush(COLOR_MENU));
     }
 
     // ===== 图标生成 =====
@@ -946,5 +1035,8 @@ public sealed class TrayService : IDisposable
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr obj);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateSolidBrush(int color);
 }
 

@@ -48,6 +48,8 @@
     <SolidColorBrush x:Key="PressBrush" Color="#000000" Opacity="0.07" />
     <SolidColorBrush x:Key="ControlBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="ControlHoverBrush" Color="#F7F7F7" />
+    <!-- 下拉选项选中态：旧版 option-selected = rgba(0,0,0,0.06) -->
+    <SolidColorBrush x:Key="OptionSelectedBrush" Color="#000000" Opacity="0.06" />
 
     <!-- 滚动条：轨道 10px，滑块视觉宽 4px（左右各内缩 3px） -->
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#000000" Opacity="0.24" />
@@ -403,20 +405,31 @@
         </Setter>
     </Style>
 
+    <!-- ===== 下拉框：逐条照抄旧版 .select-trigger / .select-popup / .select-option ===== -->
+
+    <!-- 选项：高 34 / 内边距 左14 右10 / 圆角 4 / 选中左侧 3x16 强调竖条 -->
     <Style x:Key="ComboItemStyle" TargetType="ComboBoxItem">
-        <Setter Property="Height" Value="30" />
-        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- 默认焦点虚线框会和旧版差很多，直接去掉 -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
                     <Border x:Name="Bd" Background="Transparent"
-                            CornerRadius="{StaticResource RadiusControl}" Margin="4,1,4,1">
-                        <ContentPresenter Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Center" />
+                            CornerRadius="{StaticResource RadiusControl}">
+                        <Grid>
+                            <!-- 选中指示条：Win11 组合框左侧的竖条 -->
+                            <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5"
+                                    Background="{StaticResource AccentBrush}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Margin="5,0,0,0" Visibility="Collapsed" />
+
+                            <ContentPresenter Margin="14,0,10,0" VerticalAlignment="Center" />
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -426,7 +439,8 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource LayerSubtleBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource OptionSelectedBrush}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -437,6 +451,7 @@
     <!-- 全局套用：显式声明的 ComboBoxItem 也要拿到样式 -->
     <Style TargetType="ComboBoxItem" BasedOn="{StaticResource ComboItemStyle}" />
 
+    <!-- 下拉本体：高 32 / 内边距 左10 右8 / 圆角 4 / 悬停变浅底 / 展开时边框变强调色 -->
     <Style x:Key="ComboBoxStyle" TargetType="ComboBox">
         <Setter Property="Height" Value="{StaticResource ControlHeight}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
@@ -444,8 +459,8 @@
         <Setter Property="Background" Value="{StaticResource ControlBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource StrokeStrongBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="10,0" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource ComboItemStyle}" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
@@ -465,17 +480,18 @@
                                 </Grid.ColumnDefinitions>
 
                                 <ContentPresenter Grid.Column="0"
-                                                  Margin="{TemplateBinding Padding}"
+                                                  Margin="10,0,0,0"
                                                   VerticalAlignment="Center"
                                                   IsHitTestVisible="False"
                                                   Content="{TemplateBinding SelectionBoxItem}"
                                                   ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
 
-                                <Path Grid.Column="1" Width="12" Height="12" Margin="0,0,10,0"
-                                      Stretch="Uniform"
+                                <Path x:Name="Chevron" Grid.Column="1" Width="12" Height="12"
+                                      Margin="0,0,8,0" Stretch="Uniform"
                                       Data="{StaticResource IconChevronDown}"
                                       Fill="{StaticResource TextSecondaryBrush}"
-                                      VerticalAlignment="Center" />
+                                      VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5" />
                             </Grid>
                         </Border>
 
@@ -483,6 +499,7 @@
                                       IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
                                                   RelativeSource={RelativeSource TemplatedParent}}" />
 
+                        <!-- 浮层：4px 内边距 / 圆角 8 / #FBFBFB 底 / 粗边框 + 厚阴影 -->
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}"
                                Placement="Bottom" AllowsTransparency="True" Focusable="False"
                                PopupAnimation="Fade" VerticalOffset="2">
@@ -492,20 +509,28 @@
                                     CornerRadius="{StaticResource RadiusCard}"
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="320"
+                                    Padding="4"
                                     Effect="{StaticResource FlyoutShadow}"
                                     Margin="0,0,10,10">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,4">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter />
                                 </ScrollViewer>
                             </Border>
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- 旧版：悬停是背景变浅底，边框不动 -->
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource StrokeFocusBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource ControlHoverBrush}" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource StrokeFocusBrush}" />
+                        <!-- 展开时：边框变强调色，箭头翻转 180 -->
+                        <Trigger Property="IsDropDownOpen" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Chevron" Property="RenderTransform">
+                                <Setter.Value>
+                                    <RotateTransform Angle="180" />
+                                </Setter.Value>
+                            </Setter>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45" />

@@ -346,7 +346,10 @@ internal static class Program
         var width = bitmap.Width;
         var height = bitmap.Height;
 
-        // 先把像素读成非预乘 BGRA，避免透明边缘发黑
+        // 先把像素读成非预乘 BGRA。
+        // 关键：完全透明的像素必须把 RGB 也刷成白色。
+        // 否则 RGB 会留在 (0,0,0)，而部分图标渲染路径（Explorer 缩放、旧式提取）
+        // 只看 RGB 不看 alpha，圆角外的透明角就会显示成黑角甚至整块黑。
         var pixels = new byte[width * height * 4];
 
         for (var y = 0; y < height; y++)
@@ -355,6 +358,16 @@ internal static class Program
             {
                 var color = bitmap.GetPixel(x, y);
                 var index = (y * width + x) * 4;
+
+                if (color.A < 8)
+                {
+                    // 透明区：RGB 刷白，alpha 归零
+                    pixels[index] = 255;
+                    pixels[index + 1] = 255;
+                    pixels[index + 2] = 255;
+                    pixels[index + 3] = 0;
+                    continue;
+                }
 
                 pixels[index] = color.B;
                 pixels[index + 1] = color.G;
