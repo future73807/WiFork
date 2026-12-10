@@ -1,9 +1,10 @@
 // build-wpf.js - WPF 版的构建 / 发布 / 验证脚本
 // 用法：
+//   node tools/build-wpf.js icons     生成图标（纯 .NET）
 //   node tools/build-wpf.js build     编译
 //   node tools/build-wpf.js verify    跑端到端验证（真实增删路由）
 //   node tools/build-wpf.js publish   发布单文件便携 exe 到 dist/
-//   node tools/build-wpf.js all       编译 + 验证 + 发布
+//   node tools/build-wpf.js all       图标 + 编译 + 验证 + 发布
 
 const path = require('path');
 const fs = require('fs');
@@ -12,6 +13,8 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const APP_DIR = path.join(ROOT, 'src', 'WiFork');
 const VERIFY_DIR = path.join(ROOT, 'src', 'WiFork.Verify');
+const ICON_DIR = path.join(ROOT, 'tools', 'IconGen');
+const ASSET_DIR = path.join(ROOT, 'src', 'assets');
 const OUT_DIR = path.join(ROOT, 'dist');
 
 // SDK 可能刚装好，PATH 未必进到当前进程
@@ -55,6 +58,12 @@ function requireDotnet() {
 function build() {
     requireDotnet();
     run(['build', '-c', 'Release', '--nologo'], APP_DIR);
+}
+
+/// 生成应用图标与托盘图标：纯 .NET，不依赖 Node 之外的任何运行时
+function icons() {
+    requireDotnet();
+    run(['run', '-c', 'Release', '--project', ICON_DIR, '--', ASSET_DIR], ROOT);
 }
 
 function verify() {
@@ -137,6 +146,9 @@ switch (action) {
     case 'build':
         build();
         break;
+    case 'icons':
+        icons();
+        break;
     case 'verify':
         verify();
         break;
@@ -144,12 +156,14 @@ switch (action) {
         publish();
         break;
     case 'all':
+        icons();
         build();
         verify();
         publish();
         break;
     default:
-        console.error(`未知动作：${action}（可选 build / verify / publish / all）`);
+        console.error(`未知动作：${action}（可选 build / icons / verify / publish / all）`);
         process.exit(1);
 }
+
 

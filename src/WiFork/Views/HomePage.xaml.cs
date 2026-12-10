@@ -68,7 +68,7 @@ public partial class HomePage : UserControl
             : Brushes.White;
 
         // 状态球：开启时换成成功色底
-        StatusOrb.Background = status.Active
+        StatusOrb.Fill = status.Active
             ? (Brush)FindResource("OkSoftBrush")
             : (Brush)FindResource("LayerSubtleBrush");
         OrbIcon.Foreground = status.Active

@@ -146,8 +146,8 @@
                 </Button>
             </StackPanel>
 
-            <!-- 内容区：padding 4 / 28 / 32 / 16，底色接近不透明，挡住亚克力模糊 -->
-            <Grid Grid.Column="1" Background="{StaticResource ContentBrush}">
+            <!-- 内容区：padding 左 16 / 右 28 / 下 32，与导航之间留出可见间隙 -->
+            <Grid Grid.Column="1" Background="{StaticResource ContentBrush}" Margin="16,0,0,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />

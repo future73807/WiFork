@@ -391,6 +391,16 @@ public partial class RulesPage : UserControl
         stack.Children.Add(stats);
 
         inner.Children.Add(stack);
+
+        // 卡片圆角 8px，色条贴左边会被圆角切出去；这里按卡片实际尺寸做一次圆角裁剪
+        inner.SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width > 0 && e.NewSize.Height > 0)
+            {
+                inner.Clip = new RectangleGeometry(new Rect(e.NewSize), 8, 8);
+            }
+        };
+
         outer.Child = inner;
         grid.Children.Add(outer);
         return grid;

@@ -6,9 +6,10 @@
     "lint": "node tools/lint.js",
     "verify": "node tools/build-wpf.js verify",
     "publish": "node tools/build-wpf.js publish",
-    "build:icon": "npx electron tools/build-icon.js",
+    "build:icon": "node tools/build-wpf.js icons",
     "build": "node tools/build-wpf.js build",
     "all": "node tools/build-wpf.js all"
   },
   "name": "wifork"
 }
+

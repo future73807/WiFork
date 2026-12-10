@@ -11,11 +11,11 @@
     <!-- 标题栏：透 45%，亚克力的模糊在主窗口顶部明显可见 -->
     <SolidColorBrush x:Key="TitleBarBrush" Color="#E9EDF3" Opacity="0.55" />
 
-    <!-- 侧栏外壳：与标题栏同一层，稍浅一点的底色 -->
-    <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" Opacity="0.6" />
+    <!-- 侧栏与内容区：也走高斯模糊，但透出程度只有标题栏的 1/4（约 11%） -->
+    <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" Opacity="0.89" />
 
-    <!-- 内容区：透 6%，挡住模糊，只留一点点通透感 -->
-    <SolidColorBrush x:Key="ContentBrush" Color="#F8F9FB" Opacity="0.94" />
+    <!-- 内容区：透 11%，与侧栏一致，让亚克力的模糊轻轻透出来 -->
+    <SolidColorBrush x:Key="ContentBrush" Color="#F8F9FB" Opacity="0.89" />
 
     <!-- 卡片与浮层：不透明，保证正文清晰 -->
     <SolidColorBrush x:Key="LayerBrush" Color="#FFFFFF" />

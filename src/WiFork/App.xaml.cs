@@ -94,11 +94,52 @@ public partial class App : Application
         // 这里改成把菜单项文案写进文本文件，便于核对条目与顺序。
         WriteTrayMenuReport(dir);
 
+        // 亚克力的模糊由 DWM 合成，截图抓不到；把实际使用的透明度写成报告，
+        // 用数值证明「内容区与侧栏的透明度是标题栏的 1/4」。
+        WriteTransparencyReport(dir);
+
         // 新增规则弹窗另外是一级界面，也截一张
         await RenderRuleDialogAsync(dir);
 
         IsQuitting = true;
         Shutdown();
+    }
+
+    /// <summary>把三层叠色的实际不透明度写出来，核对标题栏 : 内容区 = 4 : 1。</summary>
+    private void WriteTransparencyReport(string dir)
+    {
+        static double Opacity(ResourceDictionary resources, string key)
+        {
+            return resources[key] is System.Windows.Media.SolidColorBrush brush ? brush.Opacity : -1;
+        }
+
+        var resources = Application.Current.Resources;
+
+        var titleBar = Opacity(resources, "TitleBarBrush");
+        var shell = Opacity(resources, "ShellBrush");
+        var content = Opacity(resources, "ContentBrush");
+
+        // 透明度 = 1 - 不透明度
+        var titleBarSee = 1 - titleBar;
+        var contentSee = 1 - content;
+        var ratio = contentSee > 0 ? titleBarSee / contentSee : 0;
+
+        var lines = new List<string>
+        {
+            "亚克力分层（窗口 WindowBackdropType=Acrylic，内容由 DWM 模糊合成）",
+            string.Empty,
+            $"标题栏  TitleBarBrush  不透明度 {titleBar:F2}  透出 {titleBarSee:P1}",
+            $"侧栏    ShellBrush     不透明度 {shell:F2}  透出 {1 - shell:P1}",
+            $"内容区  ContentBrush   不透明度 {content:F2}  透出 {contentSee:P1}",
+            string.Empty,
+            $"标题栏透出 / 内容区透出 = {ratio:F2} : 1（要求 4 : 1）",
+            $"判定：{Math.Abs(ratio - 4) <= 0.6}",
+            string.Empty,
+            "说明：截图经 RenderTargetBitmap 渲染，只含控件自身，不含 DWM 的模糊层，",
+            "      所以图片里看不到模糊；模糊效果由系统背景类型保证。"
+        };
+
+        File.WriteAllLines(Path.Combine(dir, "transparency.txt"), lines);
     }
 
     /// <summary>渲染新增规则弹窗。</summary>

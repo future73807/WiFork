@@ -13,12 +13,13 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <Border x:Name="StatusOrb" Width="48" Height="48" CornerRadius="24"
-                            Background="{StaticResource LayerSubtleBrush}">
+                    <!-- 状态气泡：用 Grid 把椭圆和图标叠在一起，保证是正圆 -->
+                    <Grid Width="48" Height="48" VerticalAlignment="Center">
+                        <Ellipse x:Name="StatusOrb" Fill="{StaticResource LayerSubtleBrush}" />
                         <ctl:Icon x:Name="OrbIcon" Data="{StaticResource IconRouting}" Size="24"
                                   Foreground="{StaticResource TextTertiaryBrush}"
                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    </Grid>
 
                     <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="StatusTitle" Text="分流已关闭" FontSize="20" FontWeight="SemiBold" />
@@ -130,10 +131,8 @@
             </Grid>
         </Grid>
 
-        <!-- 急救 -->
-        <TextBlock Text="出问题时" Style="{StaticResource SectionTitleStyle}" />
-
-        <Border Style="{StaticResource CardStyle}">
+        <!-- 急救：不加小标题，直接是卡片 -->
+        <Border Style="{StaticResource CardStyle}" Margin="0,20,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
