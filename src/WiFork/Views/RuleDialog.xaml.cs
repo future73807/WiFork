@@ -50,7 +50,7 @@ public partial class RuleDialog : UiFluentWindow
             TargetsBox.Text = string.Join("\n", existing.Targets);
             MetricBox.Text = existing.Metric.ToString();
             NoteBox.Text = existing.Note;
-            EnabledSwitch.IsChecked = existing.Enabled;
+            EnabledToggle.IsOn = existing.Enabled;
 
             TypeCombo.SelectedIndex = existing.Type switch
             {
@@ -147,7 +147,7 @@ public partial class RuleDialog : UiFluentWindow
         {
             Id = _existing?.Id ?? string.Empty,
             Name = string.IsNullOrWhiteSpace(NameBox.Text) ? targets[0] : NameBox.Text.Trim(),
-            Enabled = EnabledSwitch.IsChecked == true,
+            Enabled = EnabledToggle.IsOn,
             Type = type,
             Targets = targets,
             Port = 0,
@@ -188,6 +188,7 @@ public partial class RuleDialog : UiFluentWindow
             .ToList();
     }
 }
+
 
 
 

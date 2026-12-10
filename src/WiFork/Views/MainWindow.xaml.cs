@@ -107,6 +107,41 @@ public partial class MainWindow : UiFluentWindow
         Close();
     }
 
+    /// <summary>最小化。</summary>
+    private void OnMinimizeClick(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    /// <summary>最大化 / 还原；还原后同步按钮字形。</summary>
+    private void OnMaximizeClick(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+
+        SyncMaximizeGlyph();
+    }
+
+    /// <summary>最大化时字形变成两个叠放的小方框，与系统行为一致。</summary>
+    private void SyncMaximizeGlyph()
+    {
+        if (MaximizeGlyph is null)
+        {
+            return;
+        }
+
+        MaximizeGlyph.Data = Geometry.Parse(WindowState == WindowState.Maximized
+            ? "M 4.9,4.9 L 12.1,4.9 L 12.1,12.1 L 4.9,12.1 Z M 3.9,6.9 L 3.9,12.1 L 9.1,12.1"
+            : "M 3.9,3.9 L 12.1,3.9 L 12.1,12.1 L 3.9,12.1 Z");
+    }
+
+    /// <summary>关闭：按设置决定最小化到托盘还是真退出。</summary>
+    private void OnCloseClick(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
     private void SwitchPage(string page)
     {
         HomeView.Visibility = page == "home" ? Visibility.Visible : Visibility.Collapsed;
@@ -197,6 +232,7 @@ public partial class MainWindow : UiFluentWindow
     /// <summary>
     /// 把当前界面渲染成 PNG。WPF 走硬件合成，GDI 截图拿不到内容，必须用 RenderTargetBitmap 自绘。
     /// 渲染的是窗口内容根而非 Window 本体：Window 含 DWM 背景层，直接渲染会漏画控件。
+    /// 固定 96 DPI 输出，得到与旧版 Electron 截图完全一致的 1180x760 像素尺寸，才能做像素比对。
     /// </summary>
     public void RenderToPng(string path)
     {
@@ -207,14 +243,8 @@ public partial class MainWindow : UiFluentWindow
             return;
         }
 
-        var scale = GetDpiScale();
-        if (scale <= 0)
-        {
-            scale = 1;
-        }
-
-        var width = (int)Math.Ceiling(ActualWidth * scale);
-        var height = (int)Math.Ceiling(ActualHeight * scale);
+        var width = (int)Math.Round(ActualWidth);
+        var height = (int)Math.Round(ActualHeight);
         if (width <= 0 || height <= 0)
         {
             return;
@@ -224,10 +254,10 @@ public partial class MainWindow : UiFluentWindow
         var backdrop = new DrawingVisual();
         using (var dc = backdrop.RenderOpen())
         {
-            dc.DrawRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)), null, new Rect(0, 0, ActualWidth, ActualHeight));
+            dc.DrawRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)), null, new Rect(0, 0, width, height));
         }
 
-        var rtb = new RenderTargetBitmap(width, height, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         rtb.Render(backdrop);
         rtb.Render(root);
 

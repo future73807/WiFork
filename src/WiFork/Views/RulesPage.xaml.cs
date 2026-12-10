@@ -3,7 +3,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using UiToggleSwitch = Wpf.Ui.Controls.ToggleSwitch;
 using WiFork.Models;
 using WiFork.Services;
 
@@ -238,12 +237,13 @@ public partial class RulesPage : UserControl
         };
         deleteButton.Click += async (_, _) => await DeleteRuleAsync(rule);
 
-        var toggle = new UiToggleSwitch
+        var toggle = new Controls.Toggle
         {
-            IsChecked = rule.Enabled,
-            VerticalAlignment = VerticalAlignment.Center
+            IsOn = rule.Enabled,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0)
         };
-        toggle.Click += async (_, _) => await ToggleRuleAsync(rule, toggle.IsChecked == true);
+        toggle.Click += async (_, _) => await ToggleRuleAsync(rule, toggle.IsOn);
 
         tools.Children.Add(editButton);
         tools.Children.Add(deleteButton);
@@ -334,13 +334,6 @@ public partial class RulesPage : UserControl
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
-        titleBox.Children.Add(new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(adapter.Description) ? "无描述" : adapter.Description,
-            FontSize = 12,
-            Foreground = (Brush)FindResource("TextTertiaryBrush"),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        });
         Grid.SetColumn(titleBox, 1);
         nameRow.Children.Add(titleBox);
 
@@ -363,6 +356,17 @@ public partial class RulesPage : UserControl
         }
 
         stack.Children.Add(head);
+
+        // 描述单独占一行：网卡型号很长，挤在标题行里会被按钮压成省略号
+        stack.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(adapter.Description) ? "无描述" : adapter.Description,
+            FontSize = 12,
+            LineHeight = 19,
+            Foreground = (Brush)FindResource("TextTertiaryBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0)
+        });
 
         // 状态标签
         var tags = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };

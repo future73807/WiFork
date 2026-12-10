@@ -13,12 +13,12 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <!-- 状态气泡：用 Grid 把椭圆和图标叠在一起，保证是正圆 -->
+                    <!-- 状态气泡：用 Grid 把椭圆和标记叠在一起，保证是正圆；标记与 exe 图标同源 -->
                     <Grid Width="48" Height="48" VerticalAlignment="Center">
                         <Ellipse x:Name="StatusOrb" Fill="{StaticResource LayerSubtleBrush}" />
-                        <ctl:Icon x:Name="OrbIcon" Data="{StaticResource IconRouting}" Size="24"
-                                  Foreground="{StaticResource TextTertiaryBrush}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <ctl:LogoMark x:Name="OrbIcon" Size="24"
+                                      Foreground="{StaticResource TextTertiaryBrush}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
 
                     <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
@@ -43,43 +43,43 @@
 
         <!-- 三个指标：自动均分，间距 12 -->
         <UniformGrid Rows="1" Columns="3" Margin="0,12,0,0">
-            <Border Style="{StaticResource CardStyle}" Padding="14,16" Margin="0,0,6,0">
+            <Border Style="{StaticResource CardStyle}" Padding="16,14" Margin="0,0,6,0">
                 <StackPanel>
-                    <TextBlock Text="生效路由" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBlock Text="生效路由" FontSize="12" LineHeight="19" Foreground="{StaticResource TextSecondaryBrush}" />
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="MetricRoutes" Text="0" FontSize="20" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="条" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                        <TextBlock Text="条" FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                    Margin="4,0,0,2" VerticalAlignment="Bottom" />
                     </StackPanel>
-                    <TextBlock Text="实际写入系统的条目，一条规则可能展开成多条" FontSize="12"
+                    <TextBlock Text="实际写入系统的条目，一条规则可能展开成多条" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextTertiaryBrush}" Margin="0,4,0,0"
                                TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource CardStyle}" Padding="14,16" Margin="6,0,6,0">
+            <Border Style="{StaticResource CardStyle}" Padding="16,14" Margin="6,0,6,0">
                 <StackPanel>
-                    <TextBlock Text="启用规则" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBlock Text="启用规则" FontSize="12" LineHeight="19" Foreground="{StaticResource TextSecondaryBrush}" />
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="MetricRules" Text="0" FontSize="20" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="条" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                        <TextBlock Text="条" FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                    Margin="4,0,0,2" VerticalAlignment="Bottom" />
                     </StackPanel>
-                    <TextBlock Text="规则页里勾选启用的规则数" FontSize="12"
+                    <TextBlock Text="规则页里勾选启用的规则数" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextTertiaryBrush}" Margin="0,4,0,0"
                                TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource CardStyle}" Padding="14,16" Margin="6,0,0,0">
+            <Border Style="{StaticResource CardStyle}" Padding="16,14" Margin="6,0,0,0">
                 <StackPanel>
-                    <TextBlock Text="目标网卡" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBlock Text="目标网卡" FontSize="12" LineHeight="19" Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBlock x:Name="MetricAdapter" Text="未指定" FontSize="14" FontWeight="SemiBold"
                                Foreground="{StaticResource TextPrimaryBrush}" Margin="0,4,0,0"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="规则指定的网卡" FontSize="12"
+                    <TextBlock Text="规则指定的网卡" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextTertiaryBrush}" Margin="0,4,0,0"
                                TextWrapping="Wrap" />
                 </StackPanel>
@@ -117,14 +117,13 @@
                            Stroke="{StaticResource StrokeStrongBrush}" StrokeThickness="1"
                            StrokeDashArray="4 4" />
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,44">
-                    <ctl:Icon Data="{StaticResource IconRouting}" Size="40" Opacity="0.5"
-                              Foreground="{StaticResource TextTertiaryBrush}"
-                              HorizontalAlignment="Center" />
+                    <ctl:LogoMark Size="40" Opacity="0.5" HorizontalAlignment="Center"
+                                  Foreground="{StaticResource TextTertiaryBrush}" />
                     <TextBlock Text="暂无生效路由" FontSize="14" FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                HorizontalAlignment="Center" Margin="0,8,0,0" />
                     <TextBlock x:Name="RoutesEmptyDesc" Text="点击「开启分流」后，这里会列出实际写入系统的每条明细路由"
-                               FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                               FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                HorizontalAlignment="Center" TextAlignment="Center"
                                MaxWidth="420" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>

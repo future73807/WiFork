@@ -14,8 +14,9 @@
     <!-- 侧栏与内容区：也走高斯模糊，但透出程度只有标题栏的 1/4（约 11%） -->
     <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" Opacity="0.89" />
 
-    <!-- 内容区：透 11%，与侧栏一致，让亚克力的模糊轻轻透出来 -->
-    <SolidColorBrush x:Key="ContentBrush" Color="#F8F9FB" Opacity="0.89" />
+    <!-- 内容区：不透明。卡片之间只有 12px 间距，底色一旦半透明就会在每道缝里
+         透出桌面颜色，形成一条条色带；旧版这里是实色 #F9F9F9。 -->
+    <SolidColorBrush x:Key="ContentBrush" Color="#F9F9F9" />
 
     <!-- 卡片与浮层：不透明，保证正文清晰 -->
     <SolidColorBrush x:Key="LayerBrush" Color="#FFFFFF" />
@@ -80,7 +81,18 @@
 
     <!-- ===== 文字 ===== -->
 
-    <!-- 页面主标题：28 / 600 / 行高 1.25 / 字距 -0.3 -->
+    <!--
+        全局行高：旧版 body 是 line-height 1.55，
+        14px → 22、12px → 19。WPF 默认约 1.4，矮 2px 会让卡片比旧版矮一截。
+        这里给所有 TextBlock 一个基线 22，12px 的再单独覆盖成 19。
+    -->
+    <Style TargetType="TextBlock">
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+    </Style>
+
+    <!-- 页面主标题：28 / 600 / 行高 1.25 = 35 -->
     <Style x:Key="PageTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{StaticResource FontSizePage}" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -89,22 +101,45 @@
         <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     </Style>
 
+    <!-- 页面副标题：14 / 行高 1.55 = 22 -->
     <Style x:Key="PageSubtitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     </Style>
 
     <Style x:Key="CardTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     </Style>
 
     <Style x:Key="CardSubStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
         <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="LineHeight" Value="19" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    </Style>
+
+    <!-- 14px 正文：旧版全局 line-height 1.55 = 22，WPF 默认约 1.4 会矮 2px -->
+    <Style x:Key="BodyStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    </Style>
+
+    <!-- 12px 说明文字：1.55 = 19 -->
+    <Style x:Key="CaptionStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="LineHeight" Value="19" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     </Style>
 
     <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
@@ -120,7 +155,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusCard}" />
-        <Setter Property="Padding" Value="16,20" />
+        <Setter Property="Padding" Value="20,16" />
         <Setter Property="Effect" Value="{StaticResource CardShadow}" />
     </Style>
 
@@ -189,6 +224,7 @@
         </Setter>
     </Style>
 
+    <!-- 全局套用：任何 ScrollViewer 出来的滚动条都变成细圆条 -->
     <!-- 全局套用：任何 ScrollViewer 出来的滚动条都变成细圆条 -->
     <Style TargetType="ScrollBar" BasedOn="{StaticResource ScrollBarStyle}" />
 

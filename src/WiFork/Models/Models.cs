@@ -37,7 +37,8 @@ public sealed class AdapterInfo
     [JsonPropertyName("gateways")]
     public List<string> Gateways { get; set; } = new();
 
-    [JsonPropertyName("speed")]
+    /// <summary>链路速度。桥返回的字段名是 linkSpeed，写成 speed 会永远取不到值。</summary>
+    [JsonPropertyName("linkSpeed")]
     public string Speed { get; set; } = string.Empty;
 
     [JsonPropertyName("isPhysical")]

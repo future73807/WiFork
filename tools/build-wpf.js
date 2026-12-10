@@ -2,6 +2,8 @@
 // 用法：
 //   node tools/build-wpf.js icons     生成图标（纯 .NET）
 //   node tools/build-wpf.js build     编译
+//   node tools/build-wpf.js shots     出 1:1 界面截图到 logs/shots
+//   node tools/build-wpf.js diff      与 tools/baseline（旧版 Electron）做像素比对
 //   node tools/build-wpf.js verify    跑端到端验证（真实增删路由）
 //   node tools/build-wpf.js publish   发布单文件便携 exe 到 dist/
 //   node tools/build-wpf.js all       图标 + 编译 + 验证 + 发布
@@ -14,6 +16,8 @@ const ROOT = path.resolve(__dirname, '..');
 const APP_DIR = path.join(ROOT, 'src', 'WiFork');
 const VERIFY_DIR = path.join(ROOT, 'src', 'WiFork.Verify');
 const ICON_DIR = path.join(ROOT, 'tools', 'IconGen');
+const DIFF_DIR = path.join(ROOT, 'tools', 'PixelDiff');
+const BASELINE_DIR = path.join(ROOT, 'tools', 'baseline');
 const ASSET_DIR = path.join(ROOT, 'src', 'assets');
 const OUT_DIR = path.join(ROOT, 'dist');
 
@@ -64,6 +68,50 @@ function build() {
 function icons() {
     requireDotnet();
     run(['run', '-c', 'Release', '--project', ICON_DIR, '--', ASSET_DIR], ROOT);
+}
+
+/// 出图：用 1:1 的 1180x760 渲染，与旧版 Electron 截图同尺寸
+function shots() {
+    requireDotnet();
+    spawnSync('taskkill', ['/IM', 'WiFork.exe', '/F'], { stdio: 'ignore' });
+    const shotDir = path.join(ROOT, 'logs', 'shots');
+    fs.rmSync(shotDir, { recursive: true, force: true });
+    fs.mkdirSync(shotDir, { recursive: true });
+
+    const exe = path.join(APP_DIR, 'bin', 'Release', 'net8.0-windows', 'WiFork.exe');
+    const result = spawnSync(exe, ['--shot', shotDir], { stdio: 'inherit' });
+    if (result.status !== 0) {
+        console.error('截图失败');
+        process.exit(1);
+    }
+
+    console.log(`截图输出：${path.relative(ROOT, shotDir)}`);
+}
+
+/// 像素比对：拿 tools/baseline（旧版 Electron 出图）当基准
+function pixeldiff() {
+    requireDotnet();
+
+    if (!fs.existsSync(BASELINE_DIR)) {
+        console.error(`缺少基准图目录：${path.relative(ROOT, BASELINE_DIR)}`);
+        process.exit(1);
+    }
+
+    const shotDir = path.join(ROOT, 'logs', 'shots');
+    const diffDir = path.join(ROOT, 'logs', 'diff');
+
+    // 屏蔽区只包含两类必然不同的东西：
+    //   1. 动态数据：备份列表、运行日志——内容每次都不一样
+    //   2. 右侧滚动条带：滑块长度与位置取决于内容高度
+    const masks = [
+        '--mask=home:1140,60,40,700',
+        '--mask=rules:1140,60,40,700',
+        '--mask=backups:235,196,905,564;1140,60,40,700',
+        '--mask=about:230,540,905,215;1140,60,40,700'
+    ];
+
+    run(['run', '-c', 'Release', '--project', DIFF_DIR, '--',
+        BASELINE_DIR, shotDir, diffDir, '--flat', ...masks], ROOT);
 }
 
 function verify() {
@@ -149,20 +197,26 @@ switch (action) {
     case 'icons':
         icons();
         break;
-    case 'verify':
-        verify();
-        break;
-    case 'publish':
-        publish();
-        break;
-    case 'all':
-        icons();
-        build();
-        verify();
-        publish();
-        break;
-    default:
-        console.error(`未知动作：${action}（可选 build / icons / verify / publish / all）`);
+        case 'shots':
+            shots();
+            break;
+        case 'diff':
+            pixeldiff();
+            break;
+        case 'verify':
+            verify();
+            break;
+        case 'publish':
+            publish();
+            break;
+        case 'all':
+            icons();
+            build();
+            verify();
+            publish();
+            break;
+        default:
+            console.error(`未知动作：${action}（可选 build / icons / shots / diff / verify / publish / all）`);
         process.exit(1);
 }
 

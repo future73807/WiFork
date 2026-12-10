@@ -15,7 +15,7 @@
 
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="外观" FontWeight="SemiBold" />
-                    <TextBlock Text="选择界面主题，跟随系统会随 Windows 深浅色自动切换" FontSize="12"
+                    <TextBlock Text="选择界面主题，跟随系统会随 Windows 深浅色自动切换" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
@@ -43,13 +43,13 @@
 
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="权限检查" FontWeight="SemiBold" />
-                    <TextBlock x:Name="AdminDesc" Text="正在检查运行权限…" FontSize="12"
+                    <TextBlock x:Name="AdminDesc" Text="正在检查运行权限…" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <Border x:Name="AdminChip" Grid.Column="1" Background="#1E0E700E" CornerRadius="999"
                         Padding="12,4" VerticalAlignment="Center">
-                    <TextBlock x:Name="AdminChipText" Text="正常" FontSize="12" Foreground="#0E700E" />
+                    <TextBlock x:Name="AdminChipText" Text="正常" FontSize="12" LineHeight="19" Foreground="#0E700E" />
                 </Border>
 
                 <Button x:Name="RelaunchButton" Grid.Column="1" Style="{StaticResource BtnPrimary}"
@@ -74,12 +74,11 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="关闭窗口时最小化到托盘" />
-                        <TextBlock Text="避免误关闭导致已生效的路由残留" FontSize="12"
-                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                        <TextBlock Text="关闭窗口时最小化到托盘" Style="{StaticResource BodyStyle}" />
+                        <TextBlock Text="避免误关闭导致已生效的路由残留" Style="{StaticResource CaptionStyle}" />
                     </StackPanel>
-                    <ui:ToggleSwitch x:Name="MinimizeSwitch" Grid.Column="1" VerticalAlignment="Center"
-                                     Checked="OnMinimizeChanged" Unchecked="OnMinimizeChanged" />
+                    <ctl:Toggle x:Name="MinimizeToggle" Grid.Column="1" VerticalAlignment="Center"
+                                IsOn="True" Click="OnMinimizeChanged" />
                 </Grid>
 
                 <Grid>
@@ -88,12 +87,11 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="变更前自动备份路由表" />
-                        <TextBlock Text="每次开关前把完整路由表存到备份目录" FontSize="12"
-                                   Foreground="{StaticResource TextTertiaryBrush}" />
+                        <TextBlock Text="变更前自动备份路由表" Style="{StaticResource BodyStyle}" />
+                        <TextBlock Text="每次开关前把完整路由表存到备份目录" Style="{StaticResource CaptionStyle}" />
                     </StackPanel>
-                    <ui:ToggleSwitch x:Name="BackupSwitch" Grid.Column="1" VerticalAlignment="Center"
-                                     Checked="OnBackupChanged" Unchecked="OnBackupChanged" />
+                    <ctl:Toggle x:Name="BackupToggle" Grid.Column="1" VerticalAlignment="Center"
+                                IsOn="True" Click="OnBackupChanged" />
                 </Grid>
             </StackPanel>
         </Border>
@@ -109,7 +107,7 @@
 
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="运行日志" FontWeight="SemiBold" />
-                        <TextBlock Text="记录每次开关、备份与权限检查" FontSize="12"
+                        <TextBlock Text="记录每次开关、备份与权限检查" FontSize="12" LineHeight="19"
                                    Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
 
@@ -142,7 +140,7 @@
                         CornerRadius="4" Padding="12,10" MaxHeight="240">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <TextBlock x:Name="LogText" Text="暂无日志" FontFamily="Cascadia Mono, Consolas, monospace"
-                                   FontSize="12" TextWrapping="Wrap" />
+                                   FontSize="12" LineHeight="19" TextWrapping="Wrap" />
                     </ScrollViewer>
                 </Border>
             </StackPanel>
@@ -157,36 +155,36 @@
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="版本" FontSize="12"
+                    <TextBlock Grid.Column="0" Text="版本" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" x:Name="VersionText" Text="—" FontSize="12" />
+                    <TextBlock Grid.Column="1" x:Name="VersionText" Text="—" FontSize="12" LineHeight="19" />
                 </Grid>
                 <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="界面" FontSize="12"
+                    <TextBlock Grid.Column="0" Text="界面" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" Text="WPF + WPF-UI" FontSize="12" />
+                    <TextBlock Grid.Column="1" Text="WPF + WPF-UI" FontSize="12" LineHeight="19" />
                 </Grid>
                 <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="运行时" FontSize="12"
+                    <TextBlock Grid.Column="0" Text="运行时" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" x:Name="RuntimeText" Text="—" FontSize="12" />
+                    <TextBlock Grid.Column="1" x:Name="RuntimeText" Text="—" FontSize="12" LineHeight="19" />
                 </Grid>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="数据目录" FontSize="12"
+                    <TextBlock Grid.Column="0" Text="数据目录" FontSize="12" LineHeight="19"
                                Foreground="{StaticResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1" x:Name="DataDirText" Text="—" FontSize="12"
+                    <TextBlock Grid.Column="1" x:Name="DataDirText" Text="—" FontSize="12" LineHeight="19"
                                TextWrapping="Wrap" />
                 </Grid>
             </StackPanel>
@@ -194,6 +192,7 @@
 
     </StackPanel>
 </UserControl>
+
 
 
 

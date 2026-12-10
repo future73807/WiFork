@@ -19,7 +19,7 @@
             </Button>
 
             <TextBlock x:Name="CountText" Grid.Column="1" Text="共 0 条规则，启用 0 条"
-                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"
+                       FontSize="12" LineHeight="19" Foreground="{StaticResource TextSecondaryBrush}"
                        HorizontalAlignment="Right" VerticalAlignment="Center" />
         </Grid>
 
@@ -39,7 +39,7 @@
                                Foreground="{StaticResource TextSecondaryBrush}"
                                HorizontalAlignment="Center" Margin="0,8,0,0" />
                     <TextBlock Text="点「新增规则」，填要访问的地址，再选它该走哪张网卡。其余流量不受影响。"
-                               FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                               FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                HorizontalAlignment="Center" TextAlignment="Center"
                                MaxWidth="420" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
@@ -53,9 +53,9 @@
                 <StackPanel Orientation="Horizontal">
                     <ctl:Icon x:Name="PhysicalChevron" Data="{StaticResource IconChevronDown}" Size="16"
                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" />
-                    <TextBlock Text="物理网卡" FontSize="12" FontWeight="SemiBold"
+                    <TextBlock Text="物理网卡" FontSize="12" LineHeight="19" FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="PhysicalCount" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                    <TextBlock x:Name="PhysicalCount" FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                Margin="6,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
@@ -81,9 +81,9 @@
                             <RotateTransform x:Name="VirtualChevronRotate" Angle="-90" />
                         </ctl:Icon.RenderTransform>
                     </ctl:Icon>
-                    <TextBlock Text="虚拟网卡" FontSize="12" FontWeight="SemiBold"
+                    <TextBlock Text="虚拟网卡" FontSize="12" LineHeight="19" FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock x:Name="VirtualCount" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}"
+                    <TextBlock x:Name="VirtualCount" FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                Margin="6,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>

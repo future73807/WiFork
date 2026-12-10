@@ -37,8 +37,8 @@ public partial class AboutPage : UserControl
         SelectByTag(ThemeCombo, settings.Theme);
         _loaded = true;
 
-        MinimizeSwitch.IsChecked = settings.MinimizeToTray;
-        BackupSwitch.IsChecked = settings.BackupBeforeChange;
+        MinimizeToggle.IsOn = settings.MinimizeToTray;
+        BackupToggle.IsOn = settings.BackupBeforeChange;
 
         await RefreshAdminAsync();
         await RefreshLogAsync();
@@ -138,7 +138,7 @@ public partial class AboutPage : UserControl
         }
 
         var config = _services.Store.LoadConfig();
-        config.Settings.MinimizeToTray = MinimizeSwitch.IsChecked == true;
+        config.Settings.MinimizeToTray = MinimizeToggle.IsOn;
         _services.Store.SaveConfig(config);
         _services.Store.AppendLog($"关闭窗口最小化到托盘：{config.Settings.MinimizeToTray}");
     }
@@ -151,7 +151,7 @@ public partial class AboutPage : UserControl
         }
 
         var config = _services.Store.LoadConfig();
-        config.Settings.BackupBeforeChange = BackupSwitch.IsChecked == true;
+        config.Settings.BackupBeforeChange = BackupToggle.IsOn;
         _services.Store.SaveConfig(config);
         _services.Store.AppendLog($"变更前自动备份：{config.Settings.BackupBeforeChange}");
     }

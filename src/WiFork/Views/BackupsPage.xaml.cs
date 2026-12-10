@@ -73,7 +73,7 @@ public partial class BackupsPage : UserControl
     /// <summary>一行备份：文件 / 触发 / 条数 / 时间 / 恢复按钮。</summary>
     private FrameworkElement RenderRow(BackupEntry item)
     {
-        var grid = new Grid { Height = 40 };
+        var grid = new Grid { Height = 49 };
 
         AddColumn(grid, new GridLength(2, GridUnitType.Star));
         AddColumn(grid, new GridLength(1, GridUnitType.Star));
@@ -81,11 +81,14 @@ public partial class BackupsPage : UserControl
         AddColumn(grid, new GridLength(1.4, GridUnitType.Star));
         AddColumn(grid, new GridLength(100));
 
-        grid.Children.Add(new Border
+        // 分隔线要跨满所有列，否则只画在第一列下方
+        var separator = new Border
         {
             BorderBrush = (Brush)FindResource("StrokeBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1)
-        });
+        };
+        Grid.SetColumnSpan(separator, 5);
+        grid.Children.Add(separator);
 
         var reason = ReasonLabels.GetValueOrDefault(
             item.Reason,
@@ -105,7 +108,7 @@ public partial class BackupsPage : UserControl
             Tag = item.File,
             Content = BuildIconText("IconRestore", "恢复", 14),
             VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Left
+            HorizontalAlignment = HorizontalAlignment.Right
         };
         restore.Click += OnRestore;
 

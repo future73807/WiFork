@@ -11,7 +11,7 @@
                  Background="Transparent"
                  WindowBackdropType="Acrylic"
                  ExtendsContentIntoTitleBar="True"
-                 FontFamily="Segoe UI, Microsoft YaHei UI"
+                 FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
                  FontSize="14"
                  Foreground="{StaticResource TextPrimaryBrush}">
 
@@ -60,9 +60,72 @@
             </Setter>
         </Style>
 
+        <!-- 标题栏按钮：46x48，无边框，悬停浅底，关闭悬停变红（与旧版一致） -->
+        <Style x:Key="CaptionButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PressBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 关闭按钮：悬停整块变红，字形变白 -->
+        <Style x:Key="CaptionCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#C42B1C" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#A02A1B" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 导航项内的「图标 + 文字」 -->
         <Style x:Key="NavContentStyle" TargetType="StackPanel">
             <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- 导航文字：不套全局行高，用小行高贴合旧版图标 + 文字的行盒 -->
+        <Style x:Key="NavTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="LineHeight" Value="20" />
+            <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="12,0,0,0" />
         </Style>
     </ui:FluentWindow.Resources>
 
@@ -72,52 +135,79 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ===== 标题栏：48px 高，左 20px，半透明底（亚克力从这里透出来） ===== -->
+        <!-- ===== 标题栏：48 高，左 20，半透明底（亚克力从这里透出来） ===== -->
         <Border Grid.Row="0" Height="48" Background="{StaticResource TitleBarBrush}"
                 BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
             <Grid>
-                <ui:TitleBar Height="48" ShowMaximize="True" ShowMinimize="True" ShowClose="True">
+                <!-- TitleBar 必须透明：它默认会自己铺一层主题底色，会和外面的半透明底形成色块接缝 -->
+                <ui:TitleBar Height="48" Background="Transparent" BorderThickness="0"
+                             ShowMaximize="False" ShowMinimize="False" ShowClose="False">
                     <ui:TitleBar.Header>
                         <StackPanel Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
-                            <ctl:Icon Data="{StaticResource IconRouting}" Size="20"
-                                      Foreground="{StaticResource TextPrimaryBrush}" />
+                            <ctl:LogoMark Size="20" VerticalAlignment="Center"
+                                          Foreground="{StaticResource TextPrimaryBrush}" />
                             <TextBlock Text="WiFork" FontSize="14" FontWeight="SemiBold" Margin="8,0,0,0"
                                        VerticalAlignment="Center" />
-                            <TextBlock x:Name="TitleSubtitle" Text="分流路由" FontSize="12"
+                            <TextBlock x:Name="TitleSubtitle" Text="分流路由" FontSize="12" LineHeight="19"
                                        Foreground="{StaticResource TextTertiaryBrush}" Margin="8,0,0,0"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </ui:TitleBar.Header>
                 </ui:TitleBar>
 
+                <!-- 窗口按钮：46x48，字形 16px，描边 1.2，与旧版逐像素一致 -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButtonStyle}"
+                            Click="OnMinimizeClick">
+                        <Canvas Width="16" Height="16">
+                            <Path Data="M 3.5,8 L 12.5,8"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButtonStyle}"
+                            Click="OnMaximizeClick">
+                        <Canvas Width="16" Height="16">
+                            <Path x:Name="MaximizeGlyph" Data="M 3.9,3.9 L 12.1,3.9 L 12.1,12.1 L 3.9,12.1 Z"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="CloseButton" Style="{StaticResource CaptionCloseButtonStyle}"
+                            Click="OnCloseClick">
+                        <Canvas Width="16" Height="16">
+                            <Path Data="M 4.2,4.2 L 11.8,11.8 M 11.8,4.2 L 4.2,11.8"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2" />
+                        </Canvas>
+                    </Button>
+                </StackPanel>
+
                 <!-- 权限铭牌：26 高 / 内边距 12 / 右侧留 14 避开窗口按钮 -->
                 <Border x:Name="PermChip" Height="26" CornerRadius="999" Padding="12,0"
-                        Margin="0,0,150,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,152,0" HorizontalAlignment="Right" VerticalAlignment="Center"
                         Background="{StaticResource OkSoftBrush}" IsHitTestVisible="False">
-                    <TextBlock x:Name="PermChipText" Text="管理员" FontSize="12" FontWeight="Medium"
+                    <TextBlock x:Name="PermChipText" Text="管理员" FontSize="12" LineHeight="19" FontWeight="Medium"
                                Foreground="{StaticResource OkBrush}" VerticalAlignment="Center" />
                 </Border>
             </Grid>
         </Border>
 
-        <!-- 主体：左导航 208，右内容 -->
-        <Grid Grid.Row="1">
+<!-- 主体：左导航 208，右内容。整块共用一个不透明底，避免出现竖向色带 -->
+        <Grid Grid.Row="1" Background="{StaticResource ContentBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="208" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 侧栏外壳：与标题栏同属半透明层，亚克力从这里透出来 -->
-            <Border Grid.Column="0" Background="{StaticResource ShellBrush}" />
-
-            <!-- 导航：间距 2，内边距 8/8/12 -->
+            <!-- 导航：不加独立底色，沿用外壳底 -->
             <StackPanel Grid.Column="0" Margin="8,8,8,12">
                 <Button x:Name="NavHome" Style="{StaticResource NavItemStyle}" Margin="0,0,0,2"
                         Click="OnNavHome">
                     <StackPanel Style="{StaticResource NavContentStyle}">
                         <ctl:Icon x:Name="NavHomeIcon" Data="{StaticResource IconHome}" Size="20"
                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="首页" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="首页" Style="{StaticResource NavTextStyle}" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="NavRules" Style="{StaticResource NavItemStyle}" Margin="0,0,0,2"
@@ -125,7 +215,7 @@
                     <StackPanel Style="{StaticResource NavContentStyle}">
                         <ctl:Icon x:Name="NavRulesIcon" Data="{StaticResource IconBranch}" Size="20"
                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="规则与网卡" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="规则与网卡" Style="{StaticResource NavTextStyle}" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="NavBackups" Style="{StaticResource NavItemStyle}" Margin="0,0,0,2"
@@ -133,7 +223,7 @@
                     <StackPanel Style="{StaticResource NavContentStyle}">
                         <ctl:Icon x:Name="NavBackupsIcon" Data="{StaticResource IconSave}" Size="20"
                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="路由备份" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="路由备份" Style="{StaticResource NavTextStyle}" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="NavAbout" Style="{StaticResource NavItemStyle}" Margin="0,0,0,2"
@@ -141,29 +231,30 @@
                     <StackPanel Style="{StaticResource NavContentStyle}">
                         <ctl:Icon x:Name="NavAboutIcon" Data="{StaticResource IconSettings}" Size="20"
                                   Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="信息与设置" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Text="信息与设置" Style="{StaticResource NavTextStyle}" />
                     </StackPanel>
                 </Button>
             </StackPanel>
 
-            <!-- 内容区：padding 左 16 / 右 28 / 下 32，与导航之间留出可见间隙 -->
-            <Grid Grid.Column="1" Background="{StaticResource ContentBrush}" Margin="16,0,0,0">
+            <!-- 内容区：与导航紧邻，中间不再留透明缝 -->
+            <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- 页头：padding 12 0 18，右侧留 28 -->
-                <StackPanel Grid.Row="0" Margin="0,12,28,18">
+                <!-- 页头：旧版 .content padding 左16 右28 上4 + .page-head 上12 下18 -->
+                <StackPanel Grid.Row="0" Margin="16,16,28,18">
                     <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitleStyle}" Text="首页" />
                     <TextBlock x:Name="PageSubtitle" Style="{StaticResource PageSubtitleStyle}"
                                Text="把指定目标的流量切到另一张网卡，其余流量保持原路径"
                                Margin="0,6,0,0" />
                 </StackPanel>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Margin="0,0,18,0">
-                    <Grid Margin="0,0,0,32">
+                <!-- 内容内缩 40 = 旧版 padding 28 + 滚动条槽 10 + 1；滚动条贴窗口右缘 -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Visible"
+                              HorizontalScrollBarVisibility="Disabled" Margin="16,0,0,0">
+                    <Grid Margin="0,0,40,32">
                         <views:HomePage x:Name="HomeView" Visibility="Visible" />
                         <views:RulesPage x:Name="RulesView" Visibility="Collapsed" />
                         <views:BackupsPage x:Name="BackupsView" Visibility="Collapsed" />
@@ -174,3 +265,6 @@
         </Grid>
     </Grid>
 </ui:FluentWindow>
+
+
+

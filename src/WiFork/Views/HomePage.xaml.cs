@@ -121,17 +121,20 @@ public partial class HomePage : UserControl
     /// <summary>明细路由的一行：三列等宽，底部一根细线。</summary>
     private FrameworkElement RenderRouteRow(RouteRow row)
     {
-        var grid = new Grid { Height = 40 };
+        var grid = new Grid { Height = 34 };
 
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        grid.Children.Add(new Border
+        // 分隔线要跨满所有列，否则只画在第一列下方
+        var separator = new Border
         {
             BorderBrush = (Brush)FindResource("StrokeBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1)
-        });
+        };
+        Grid.SetColumnSpan(separator, 3);
+        grid.Children.Add(separator);
 
         AddCell(grid, 0, row.Prefix, 16);
         AddCell(grid, 1, row.AdapterName, 16);
