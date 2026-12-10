@@ -87,6 +87,19 @@ public partial class RuleDialog : UiFluentWindow
         UpdateHint();
     }
 
+    /// <summary>选中网卡后隐藏占位提示。</summary>
+    private void OnAdapterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AdapterPlaceholder is null)
+        {
+            return;
+        }
+
+        AdapterPlaceholder.Visibility = AdapterCombo.SelectedItem is null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     private void UpdateHint()
     {
         // SelectionChanged 可能在 InitializeComponent 期间就触发，此时控件还没建好

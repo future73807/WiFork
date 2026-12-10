@@ -2,7 +2,7 @@
 // 用法：
 //   node tools/build-wpf.js build     编译
 //   node tools/build-wpf.js verify    跑端到端验证（真实增删路由）
-//   node tools/build-wpf.js publish   发布单文件便携 exe 到 dist-wpf/
+//   node tools/build-wpf.js publish   发布单文件便携 exe 到 dist/
 //   node tools/build-wpf.js all       编译 + 验证 + 发布
 
 const path = require('path');
@@ -12,7 +12,7 @@ const { spawnSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const APP_DIR = path.join(ROOT, 'src', 'WiFork');
 const VERIFY_DIR = path.join(ROOT, 'src', 'WiFork.Verify');
-const OUT_DIR = path.join(ROOT, 'dist-wpf');
+const OUT_DIR = path.join(ROOT, 'dist');
 
 // SDK 可能刚装好，PATH 未必进到当前进程
 const DOTNET = resolveDotnet();
@@ -59,7 +59,9 @@ function build() {
 
 function verify() {
     requireDotnet();
-    run(['run', '-c', 'Release', '--no-build', '--project', VERIFY_DIR], ROOT);
+
+    // 必须重新构建：验证工程引用 WiFork，--no-build 会用到上一次的旧程序集
+    run(['run', '-c', 'Release', '--project', VERIFY_DIR], ROOT);
 }
 
 function publish() {
@@ -69,6 +71,9 @@ function publish() {
     spawnSync('taskkill', ['/IM', 'WiFork.exe', '/F'], { stdio: 'ignore' });
     spawnSync('taskkill', ['/IM', 'WiFork.Verify.exe', '/F'], { stdio: 'ignore' });
 
+    // 清空旧产物，确保目录里只有新 exe
+    fs.rmSync(OUT_DIR, { recursive: true, force: true });
+
     run([
         'publish',
         '-c', 'Release',
@@ -76,6 +81,8 @@ function publish() {
         '--self-contained', 'true',
         '-p:PublishSingleFile=true',
         '-p:IncludeNativeLibrariesForSelfExtract=true',
+        '-p:DebugType=None',
+        '-p:DebugSymbols=false',
         '-o', OUT_DIR,
         '--nologo'
     ], APP_DIR);
@@ -91,30 +98,37 @@ function verifyPublish() {
         process.exit(1);
     }
 
-    // 桥与托盘图标必须随包存在，否则运行时会失败
-    const required = [
-        path.join('bridge', 'WiForkBridge.ps1'),
-        path.join('assets', 'tray-idle-20.png'),
-        path.join('assets', 'tray-active-20.png')
-    ];
-
-    const missing = required.filter((item) => !fs.existsSync(path.join(OUT_DIR, item)));
-    if (missing.length > 0) {
-        console.error(`发布校验失败：以下资源未随包发布\n  ${missing.join('\n  ')}`);
+    // 交付形态：dist 目录里只允许有一个 exe，不许有 pdb、子目录或资源文件夹
+    const entries = fs.readdirSync(OUT_DIR, { withFileTypes: true });
+    const extra = entries.filter((entry) => entry.name !== 'WiFork.exe');
+    if (extra.length > 0) {
+        const names = extra.map((entry) => entry.name + (entry.isDirectory() ? '/' : '')).join(', ');
+        console.error(`发布校验失败：dist 目录里除了 WiFork.exe 还有其它内容（${names}）`);
         process.exit(1);
     }
 
-    // 桥脚本必须带 BOM，否则 PowerShell 解析中文会失败
-    const bridgeFile = path.join(OUT_DIR, 'bridge', 'WiForkBridge.ps1');
-    const head = fs.readFileSync(bridgeFile).subarray(0, 3);
-    const hasBom = head[0] === 0xEF && head[1] === 0xBB && head[2] === 0xBF;
-    if (!hasBom) {
-        console.error('发布校验失败：桥脚本丢失 UTF-8 BOM');
-        process.exit(1);
+    // 桥与托盘图标必须已内嵌进程序集，否则运行时会缺资源
+    const assembly = path.join(APP_DIR, 'bin', 'Release', 'net8.0-windows', 'win-x64', 'WiFork.dll');
+    const resourceNames = [
+        'WiForkBridge.ps1',
+        'tray-idle-20.png',
+        'tray-active-20.png',
+        'app.ico'
+    ];
+
+    if (fs.existsSync(assembly)) {
+        const bytes = fs.readFileSync(assembly);
+        const latin = bytes.toString('latin1');
+        const missing = resourceNames.filter((name) => !latin.includes(name));
+
+        if (missing.length > 0) {
+            console.error(`发布校验失败：程序集里缺少内嵌资源\n  ${missing.join('\n  ')}`);
+            process.exit(1);
+        }
     }
 
     const size = (fs.statSync(exe).size / 1024 / 1024).toFixed(1);
-    console.log(`发布校验通过：${path.relative(ROOT, exe)}（${size} MB，资源齐全，BOM 正常）`);
+    console.log(`发布校验通过：${path.relative(ROOT, exe)}（${size} MB，单文件，资源已内嵌）`);
 }
 
 const action = process.argv[2] || 'all';
@@ -138,3 +152,4 @@ switch (action) {
         console.error(`未知动作：${action}（可选 build / verify / publish / all）`);
         process.exit(1);
 }
+

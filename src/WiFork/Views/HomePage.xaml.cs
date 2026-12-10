@@ -3,13 +3,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using UiFluentWindow = Wpf.Ui.Controls.FluentWindow;
-using UiButton = Wpf.Ui.Controls.Button;
-using UiTextBox = Wpf.Ui.Controls.TextBox;
-using UiToggleSwitch = Wpf.Ui.Controls.ToggleSwitch;
-using UiSymbolIcon = Wpf.Ui.Controls.SymbolIcon;
-using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
-using ControlAppearance = Wpf.Ui.Controls.ControlAppearance;
 using InfoBarSeverity = Wpf.Ui.Controls.InfoBarSeverity;
 using WiFork.Models;
 using WiFork.Services;
@@ -65,11 +58,22 @@ public partial class HomePage : UserControl
             : "当前所有流量按系统默认路径转发";
 
 
-        ToggleButton.Content = status.Active ? "关闭分流" : "开启分流";
-        ToggleButton.Icon = new UiSymbolIcon { Symbol = status.Active ? SymbolRegular.Stop24 : SymbolRegular.Play24 };
-        ToggleButton.Appearance = status.Active
-            ? ControlAppearance.Secondary
-            : ControlAppearance.Primary;
+        ToggleText.Text = status.Active ? "关闭分流" : "开启分流";
+        ToggleIcon.Data = (Geometry)FindResource(status.Active ? "IconStop" : "IconPlay");
+        ToggleButton.Style = (Style)FindResource(status.Active ? "BtnSecondary" : "BtnPrimary");
+
+        // 开启中时按钮是次按钮，图标要跟着换回深色
+        ToggleIcon.Foreground = status.Active
+            ? (Brush)FindResource("TextPrimaryBrush")
+            : Brushes.White;
+
+        // 状态球：开启时换成成功色底
+        StatusOrb.Background = status.Active
+            ? (Brush)FindResource("OkSoftBrush")
+            : (Brush)FindResource("LayerSubtleBrush");
+        OrbIcon.Foreground = status.Active
+            ? (Brush)FindResource("OkBrush")
+            : (Brush)FindResource("TextTertiaryBrush");
 
         MetricRoutes.Text = status.Routes.Count.ToString();
         MetricRules.Text = status.EnabledRules.ToString();
@@ -90,15 +94,14 @@ public partial class HomePage : UserControl
 
         if (rows.Count == 0)
         {
-            RoutesGrid.Visibility = Visibility.Collapsed;
-            RoutesEmpty.Visibility = Visibility.Visible;
-            RoutesEmpty.Text = "暂无生效路由\n点击「开启分流」后，这里会列出实际写入系统的每条明细路由";
+            RoutesBox.Visibility = Visibility.Collapsed;
+            RoutesEmptyBox.Visibility = Visibility.Visible;
         }
         else
         {
-            RoutesGrid.ItemsSource = rows;
-            RoutesGrid.Visibility = Visibility.Visible;
-            RoutesEmpty.Visibility = Visibility.Collapsed;
+            RoutesList.ItemsSource = rows.Select(RenderRouteRow).ToList();
+            RoutesBox.Visibility = Visibility.Visible;
+            RoutesEmptyBox.Visibility = Visibility.Collapsed;
         }
 
         _window.SetSubtitle(status.Active ? $"分流中 / {status.Routes.Count} 条路由" : "分流路由");
@@ -113,6 +116,44 @@ public partial class HomePage : UserControl
         }
 
         return DateTime.TryParse(iso, out var time) ? time.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : iso;
+    }
+
+    /// <summary>明细路由的一行：三列等宽，底部一根细线。</summary>
+    private FrameworkElement RenderRouteRow(RouteRow row)
+    {
+        var grid = new Grid { Height = 40 };
+
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        grid.Children.Add(new Border
+        {
+            BorderBrush = (Brush)FindResource("StrokeBrush"),
+            BorderThickness = new Thickness(0, 0, 0, 1)
+        });
+
+        AddCell(grid, 0, row.Prefix, 16);
+        AddCell(grid, 1, row.AdapterName, 16);
+        AddCell(grid, 2, row.NextHop, 16);
+
+        return grid;
+    }
+
+    private void AddCell(Grid grid, int column, string text, double leftMargin)
+    {
+        var cell = new TextBlock
+        {
+            Text = text,
+            FontSize = 14,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(column == 0 ? leftMargin : 0, 0, 12, 0)
+        };
+
+        Grid.SetColumn(cell, column);
+        grid.Children.Add(cell);
     }
 
     private async void OnToggle(object sender, RoutedEventArgs e)
@@ -220,16 +261,18 @@ public partial class HomePage : UserControl
         });
     }
 
-    /// <summary>处理中的按钮：转圈 + 进行中文案。</summary>
+    /// <summary>处理中的按钮：图标换成刷新 + 进行中文案。</summary>
     private async Task RunWithBusyAsync(Func<Task> action)
     {
         _busy = true;
         ToggleButton.IsEnabled = false;
         EmergencyButton.IsEnabled = false;
 
-        var previous = ToggleButton.Content;
-        ToggleButton.Content = "处理中…";
-        ToggleButton.Icon = new UiSymbolIcon { Symbol = SymbolRegular.ArrowSync24 };
+        var previousText = ToggleText.Text;
+        var previousIcon = ToggleIcon.Data;
+
+        ToggleText.Text = "处理中…";
+        ToggleIcon.Data = (Geometry)FindResource("IconRefresh");
 
         try
         {
@@ -240,7 +283,8 @@ public partial class HomePage : UserControl
             _busy = false;
             ToggleButton.IsEnabled = true;
             EmergencyButton.IsEnabled = true;
-            ToggleButton.Content = previous;
+            ToggleText.Text = previousText;
+            ToggleIcon.Data = previousIcon;
         }
     }
 
@@ -264,6 +308,7 @@ public partial class HomePage : UserControl
     /// <summary>明细路由表的行模型。</summary>
     public sealed record RouteRow(string Prefix, string AdapterName, string NextHop);
 }
+
 
 
 

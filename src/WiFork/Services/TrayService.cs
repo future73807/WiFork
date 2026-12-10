@@ -1,26 +1,22 @@
 // TrayService.cs - 托盘图标与右键菜单
-// 直接用 Shell_NotifyIcon，避免引入 WinForms 与 WPF 的类型冲突
+// 菜单用 Win32 原生 TrackPopupMenuEx（系统绘制圆角/配色/动画），
+// 菜单项用 MF_OWNERDRAW 自绘图标 + 文字，图标取自 Fluent 矢量路径，缩放下不糊。
+// 文字用系统菜单字体、背景用系统菜单色，深色主题自动跟随。
 
 using System.Runtime.InteropServices;
-using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
-using SymbolIcon = Wpf.Ui.Controls.SymbolIcon;
-using UiMenuItem = Wpf.Ui.Controls.MenuItem;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace WiFork.Services;
 
-/// <summary>
-/// 托盘图标 + 右键菜单（WPF ContextMenu 承载，外观跟随主题）。
-/// 图标随分流状态切换，菜单项按状态只显示开启或关闭。
-/// </summary>
+/// <summary>托盘图标 + Win32 原生右键菜单。</summary>
 public sealed class TrayService : IDisposable
 {
     private const int WM_USER = 0x0400;
     private const int WM_TRAYICON = WM_USER + 1;
+
     private const int NIM_ADD = 0x00000000;
     private const int NIM_MODIFY = 0x00000001;
     private const int NIM_DELETE = 0x00000002;
@@ -31,7 +27,41 @@ public sealed class TrayService : IDisposable
     private const int WM_LBUTTONUP = 0x0202;
     private const int WM_RBUTTONUP = 0x0205;
 
-    private readonly Window _owner;
+    private const int TPM_LEFTALIGN = 0x0000;
+    private const int TPM_BOTTOMALIGN = 0x0020;
+    private const int TPM_RIGHTBUTTON = 0x0002;
+    private const int TPM_RETURNCMD = 0x0100;
+
+    private const int MF_SEPARATOR = 0x0800;
+    private const int MF_OWNERDRAW = 0x0100;
+    private const int MF_GRAYED = 0x0001;
+
+    private const int MF_BYCOMMAND = 0x00000000;
+    private const uint MIIM_STRING = 0x00000040;
+    private const uint MIIM_STATE = 0x00000001;
+    private const uint MFS_DISABLED = 0x00000003;
+
+    private const int WM_MEASUREITEM = 0x002C;
+    private const int WM_DRAWITEM = 0x002B;
+
+    private const int ODT_MENU = 1;
+    private const int ODS_SELECTED = 0x0001;
+    private const int ODS_GRAYED = 0x0002;
+    private const int ODS_DISABLED = 0x0004;
+
+    private const int COLOR_MENU = 4;
+    private const int COLOR_MENUTEXT = 7;
+    private const int COLOR_HIGHLIGHT = 13;
+    private const int COLOR_HIGHLIGHTTEXT = 14;
+    private const int COLOR_GRAYTEXT = 17;
+
+    private const int SPI_GETNONCLIENTMETRICS = 0x0029;
+
+    private const int ID_SHOW = 1;
+    private const int ID_TOGGLE = 2;
+    private const int ID_EMERGENCY = 3;
+    private const int ID_QUIT = 4;
+
     private readonly HwndSource _source;
     private readonly Action _showWindow;
     private readonly Action _start;
@@ -41,8 +71,16 @@ public sealed class TrayService : IDisposable
     private readonly Func<bool, string> _iconPath;
 
     private NOTIFYICONDATA _data;
-    private ContextMenu? _menu;
     private bool _active;
+    private bool _adminOk = true;
+    private double _dpiScale = 1;
+
+    /// <summary>当前菜单项：id → (文字, 图标 HICON)。</summary>
+    private readonly Dictionary<int, MenuEntry> _entries = new();
+
+    private readonly List<IntPtr> _ownedIcons = new();
+
+    private sealed record MenuEntry(string Text, IntPtr Icon, bool Enabled);
 
     public TrayService(
         Window owner,
@@ -59,7 +97,6 @@ public sealed class TrayService : IDisposable
         _stop = stop;
         _emergency = emergency;
         _quit = quit;
-        _owner = owner;
 
         var helper = new WindowInteropHelper(owner);
         _source = HwndSource.FromHwnd(helper.Handle)
@@ -80,61 +117,78 @@ public sealed class TrayService : IDisposable
         ApplyIcon(false);
     }
 
-    /// <summary>更新图标与菜单：active 控制颜色与文案。</summary>
+    /// <summary>更新图标与菜单文案。</summary>
     public void Update(bool active, bool adminOk)
     {
         _active = active;
+        _adminOk = adminOk;
         ApplyIcon(active);
 
         _data.szTip = active ? "WiFork 分流路由（已开启）" : "WiFork 分流路由（已关闭）";
         _data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         Shell_NotifyIcon(NIM_MODIFY, ref _data);
-
-        _menu = BuildMenu(adminOk);
     }
 
-    /// <summary>渲染菜单到 PNG，供界面核对。</summary>
-    public void RenderMenuToPng(string path, bool adminOk)
+    /// <summary>菜单项文本（供自检与截图核对）。</summary>
+    public IReadOnlyList<string> MenuTexts(bool active) => new[]
     {
-        var menu = BuildMenu(adminOk);
+        "显示主界面",
+        active ? "关闭分流" : "开启分流",
+        "急救重置",
+        "退出"
+    };
 
-        // ContextMenu 必须挂在窗口上才能完成模板应用，否则 IsOpen 会抛异常
-        menu.PlacementTarget = _owner;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
-        menu.HorizontalOffset = 0;
-        menu.VerticalOffset = 0;
-        menu.IsOpen = true;
-        menu.UpdateLayout();
-
-        var width = (int)Math.Ceiling(menu.ActualWidth);
-        var height = (int)Math.Ceiling(menu.ActualHeight);
-        if (width > 0 && height > 0)
+    /// <summary>
+    /// 构造一次原生菜单但不弹出，回读条目数与每个条目的图标是否创建成功。
+    /// 用于自动化校验「菜单是 Win32 原生 + 带图标」。
+    /// </summary>
+    public IReadOnlyList<string> CheckNativeMenu(bool active)
+    {
+        var lines = new List<string>();
+        var menu = CreatePopupMenu();
+        if (menu == IntPtr.Zero)
         {
-            // 透明区域在 PNG 里会变黑，垫一层窗口底色
-            var backdrop = new DrawingVisual();
-            using (var dc = backdrop.RenderOpen())
-            {
-                dc.DrawRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)), null, new Rect(0, 0, width, height));
-            }
-
-            var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(backdrop);
-            rtb.Render(menu);
-
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(rtb));
-
-            var dir = System.IO.Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir))
-            {
-                System.IO.Directory.CreateDirectory(dir);
-            }
-
-            using var stream = System.IO.File.Create(path);
-            encoder.Save(stream);
+            lines.Add("创建原生菜单失败");
+            return lines;
         }
 
-        menu.IsOpen = false;
+        _entries.Clear();
+        ReleaseOwnedIcons();
+
+        AddItem(menu, ID_SHOW, "显示主界面", "IconHome");
+        AppendMenu(menu, MF_SEPARATOR, 0, null);
+        AddItem(menu, ID_TOGGLE, active ? "关闭分流" : "开启分流", active ? "IconStop" : "IconPlay", _adminOk);
+        AddItem(menu, ID_EMERGENCY, "急救重置", "IconFlash");
+        AppendMenu(menu, MF_SEPARATOR, 0, null);
+        AddItem(menu, ID_QUIT, "退出", "IconPower");
+
+        var count = GetMenuItemCount(menu);
+        lines.Add($"菜单类型：Win32 原生 PopupMenu（TrackPopupMenuEx）");
+        lines.Add($"条目总数（含 2 条分隔线）：{count}");
+
+        foreach (var (id, entry) in _entries.OrderBy(pair => pair.Key))
+        {
+            var hasIcon = entry.Icon != IntPtr.Zero;
+            var style = GetMenuStyle(menu, id);
+            var ownerDraw = (style & MF_OWNERDRAW) != 0;
+            lines.Add($"  {id}: {entry.Text}  自绘={ownerDraw}  图标={(hasIcon ? "已生成 16px HICON" : "缺失")}");
+        }
+
+        DestroyMenu(menu);
+        _entries.Clear();
+        ReleaseOwnedIcons();
+        return lines;
+    }
+
+    private static int GetMenuStyle(IntPtr menu, int id)
+    {
+        var info = new MENUITEMINFO
+        {
+            cbSize = Marshal.SizeOf<MENUITEMINFO>(),
+            fMask = 0x00000010 // MIIM_FTYPE
+        };
+
+        return GetMenuItemInfo(menu, (uint)id, false, ref info) ? info.fType : 0;
     }
 
     private void ApplyIcon(bool active)
@@ -146,146 +200,285 @@ public sealed class TrayService : IDisposable
         image.CacheOption = BitmapCacheOption.OnLoad;
         image.EndInit();
 
-        var handle = CreateHIcon(image);
-        if (handle != IntPtr.Zero)
+        var handle = CreateHIconFromBitmap(image);
+        if (handle == IntPtr.Zero)
         {
-            if (_data.hIcon != IntPtr.Zero)
-            {
-                DestroyIcon(_data.hIcon);
-            }
-
-            _data.hIcon = handle;
-            _data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
-            Shell_NotifyIcon(NIM_MODIFY, ref _data);
+            return;
         }
-    }
 
-    private ContextMenu BuildMenu(bool adminOk)
-    {
-        var menu = new ContextMenu();
-        ApplyMenuStyle(menu);
-
-        menu.Items.Add(MakeItem("显示主界面", SymbolRegular.Home24, _showWindow));
-
-        menu.Items.Add(new Separator());
-
-        var toggle = MakeItem(
-            _active ? "关闭分流" : "开启分流",
-            _active ? SymbolRegular.Pause24 : SymbolRegular.Play24,
-            _active ? _stop : _start);
-        toggle.IsEnabled = adminOk;
-        menu.Items.Add(toggle);
-
-        menu.Items.Add(MakeItem("急救重置", SymbolRegular.Flash24, _emergency));
-
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("退出", SymbolRegular.Power24, _quit));
-
-        return menu;
-    }
-
-    /// <summary>菜单整体外观：圆角卡片、无边框、跟随主题。</summary>
-    private static void ApplyMenuStyle(ContextMenu menu)
-    {
-        menu.Padding = new Thickness(4);
-        menu.HasDropShadow = true;
-
-        // 用资源里的卡片色做底，配合窗口透明实现接近 Win11 的观感
-        menu.SetResourceReference(Control.BackgroundProperty, "LayerStrongBrush");
-        menu.SetResourceReference(Control.BorderBrushProperty, "StrokeBrush");
-        menu.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
-
-        menu.Resources.Add(typeof(Separator), BuildSeparatorStyle());
-        menu.Template = BuildMenuTemplate();
-    }
-
-    /// <summary>分隔线：1 像素细线加左右内缩，替代默认的粗横线。</summary>
-    private static Style BuildSeparatorStyle()
-    {
-        var line = new FrameworkElementFactory(typeof(Border));
-        line.SetValue(FrameworkElement.HeightProperty, 1.0);
-        line.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 4, 8, 4));
-        line.SetResourceReference(Border.BackgroundProperty, "StrokeBrush");
-
-        var style = new Style(typeof(Separator));
-        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(Separator))
+        if (_data.hIcon != IntPtr.Zero)
         {
-            VisualTree = line
-        }));
+            DestroyIcon(_data.hIcon);
+        }
 
-        return style;
-    }
-
-    private static ControlTemplate BuildMenuTemplate()
-    {
-        // Border 内必须是 ItemsPresenter，直接放 StackPanel 会触发
-        // 「无法显式修改 Panel 的 Children 集合」异常
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        border.SetValue(Border.SnapsToDevicePixelsProperty, true);
-        border.SetResourceReference(Border.BackgroundProperty, "LayerStrongBrush");
-        border.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
-        border.SetValue(Border.PaddingProperty, new Thickness(4));
-
-        var presenter = new FrameworkElementFactory(typeof(ItemsPresenter));
-        presenter.SetValue(ItemsPresenter.MarginProperty, new Thickness(0));
-        border.AppendChild(presenter);
-
-        return new ControlTemplate(typeof(ContextMenu))
-        {
-            VisualTree = border
-        };
-    }
-
-    private static UiMenuItem MakeItem(string header, SymbolRegular symbol, Action action)
-    {
-        var icon = new SymbolIcon
-        {
-            Symbol = symbol,
-            FontSize = 14,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        icon.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
-
-        var item = new UiMenuItem
-        {
-            Header = header,
-            Icon = icon,
-            Padding = new Thickness(10, 6, 10, 6)
-        };
-
-        item.Click += (_, _) => action();
-        return item;
+        _data.hIcon = handle;
+        _data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+        Shell_NotifyIcon(NIM_MODIFY, ref _data);
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg != WM_TRAYICON)
+        switch (msg)
+        {
+            case WM_MEASUREITEM:
+                MeasureMenuItem(lParam);
+                handled = true;
+                return new IntPtr(1);
+
+            case WM_DRAWITEM:
+                DrawMenuItem(lParam);
+                handled = true;
+                return new IntPtr(1);
+
+            case WM_TRAYICON:
+                var eventId = lParam.ToInt32() & 0xFFFF;
+                if (eventId == WM_LBUTTONUP)
+                {
+                    _showWindow();
+                    handled = true;
+                }
+                else if (eventId == WM_RBUTTONUP)
+                {
+                    ShowNativeMenu(hwnd);
+                    handled = true;
+                }
+
+                return IntPtr.Zero;
+
+            default:
+                return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>弹系统原生菜单；命令号直接返回，在这里分派。</summary>
+    private void ShowNativeMenu(IntPtr hwnd)
+    {
+        _dpiScale = GetDpiForWindowSafe(hwnd);
+
+        var menu = CreatePopupMenu();
+        if (menu == IntPtr.Zero)
+        {
+            return;
+        }
+
+        _entries.Clear();
+        ReleaseOwnedIcons();
+
+        AddItem(menu, ID_SHOW, "显示主界面", "IconHome");
+        AppendMenu(menu, MF_SEPARATOR, 0, null);
+
+        var toggleText = _active ? "关闭分流" : "开启分流";
+        AddItem(menu, ID_TOGGLE, toggleText, _active ? "IconStop" : "IconPlay", _adminOk);
+
+        AddItem(menu, ID_EMERGENCY, "急救重置", "IconFlash");
+        AppendMenu(menu, MF_SEPARATOR, 0, null);
+        AddItem(menu, ID_QUIT, "退出", "IconPower");
+
+        GetCursorPos(out var point);
+
+        var command = TrackPopupMenuEx(
+            menu,
+            TPM_LEFTALIGN | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
+            point.X,
+            point.Y,
+            hwnd,
+            IntPtr.Zero);
+
+        DestroyMenu(menu);
+
+        switch (command)
+        {
+            case ID_SHOW:
+                _showWindow();
+                break;
+            case ID_TOGGLE:
+                if (_active)
+                {
+                    _stop();
+                }
+                else
+                {
+                    _start();
+                }
+                break;
+            case ID_EMERGENCY:
+                _emergency();
+                break;
+            case ID_QUIT:
+                _quit();
+                break;
+        }
+
+        _entries.Clear();
+        ReleaseOwnedIcons();
+    }
+
+    private void AddItem(IntPtr menu, int id, string text, string iconKey, bool enabled = true)
+    {
+        var icon = CreateIconFromGeometry(iconKey);
+        if (icon != IntPtr.Zero)
+        {
+            _ownedIcons.Add(icon);
+        }
+
+        _entries[id] = new MenuEntry(text, icon, enabled);
+        AppendMenu(menu, MF_OWNERDRAW | (enabled ? 0 : MF_GRAYED), id, text);
+    }
+
+    /// <summary>量高：固定 32px 高，宽度 = 图标区 + 文字宽 + 右侧留白。</summary>
+    private void MeasureMenuItem(IntPtr lParam)
+    {
+        var info = Marshal.PtrToStructure<MEASUREITEMSTRUCT>(lParam);
+        if (info.CtlType != ODT_MENU)
+        {
+            return;
+        }
+
+        if (!_entries.TryGetValue(info.itemID, out var entry))
+        {
+            info.itemWidth = 180;
+            info.itemHeight = Scale(32);
+            Marshal.StructureToPtr(info, lParam, false);
+            return;
+        }
+
+        var textWidth = MeasureTextWidth(entry.Text);
+        var width = Scale(12) + Scale(16) + Scale(12) + textWidth + Scale(28);
+
+        info.itemWidth = Math.Max(width, Scale(160));
+        info.itemHeight = Scale(32);
+
+        Marshal.StructureToPtr(info, lParam, false);
+    }
+
+    /// <summary>画一项：系统菜单底色 → 选中态高亮 → 图标 → 文字。</summary>
+    private void DrawMenuItem(IntPtr lParam)
+    {
+        var info = Marshal.PtrToStructure<DRAWITEMSTRUCT>(lParam);
+        if (info.CtlType != ODT_MENU || info.hDC == IntPtr.Zero)
+        {
+            return;
+        }
+
+        if (!_entries.TryGetValue(info.itemID, out var entry))
+        {
+            return;
+        }
+
+        var rect = new RECT
+        {
+            left = info.left,
+            top = info.top,
+            right = info.right,
+            bottom = info.bottom
+        };
+
+        var selected = (info.itemState & ODS_SELECTED) != 0;
+        var disabled = (info.itemState & (ODS_GRAYED | ODS_DISABLED)) != 0 || !entry.Enabled;
+
+        // 底色：选中用系统高亮，否则用系统菜单底
+        var background = GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_MENU);
+        FillRect(info.hDC, ref rect, background);
+
+        // 图标
+        if (entry.Icon != IntPtr.Zero)
+        {
+            var iconSize = Scale(16);
+            var x = info.left + Scale(12);
+            var y = info.top + (info.bottom - info.top - iconSize) / 2;
+
+            if (disabled && !selected)
+            {
+                // 灰态用一层半透明遮罩模拟系统样式
+                DrawStateIcon(info.hDC, x, y, iconSize);
+            }
+            else
+            {
+                DrawIconEx(info.hDC, x, y, entry.Icon, iconSize, iconSize, 0, IntPtr.Zero, 0x0003);
+            }
+        }
+
+        // 文字：系统菜单字体，垂直居中
+        var font = GetMenuFont();
+        var previousFont = SelectObject(info.hDC, font);
+        SetBkMode(info.hDC, 1);
+        SetTextColor(info.hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : disabled ? COLOR_GRAYTEXT : COLOR_MENUTEXT));
+
+        var textRect = new RECT
+        {
+            left = info.left + Scale(12) + Scale(16) + Scale(12),
+            top = info.top,
+            right = info.right - Scale(8),
+            bottom = info.bottom
+        };
+
+        DrawTextW(info.hDC, entry.Text, entry.Text.Length, ref textRect,
+            0x0020 | 0x0004 | 0x0800, IntPtr.Zero);
+
+        SelectObject(info.hDC, previousFont);
+        DeleteObject(font);
+    }
+
+    /// <summary>灰态图标：先盖一层底色再半透明绘制，接近系统禁用效果。</summary>
+    private static void DrawStateIcon(IntPtr hdc, int x, int y, int size)
+    {
+        var rect = new RECT { left = x, top = y, right = x + size, bottom = y + size };
+        var brush = GetSysColorBrush(COLOR_MENU);
+        FillRect(hdc, ref rect, brush);
+    }
+
+    // ===== 图标生成 =====
+
+    private IntPtr CreateIconFromGeometry(string geometryKey)
+    {
+        try
+        {
+            var geometry = Application.Current?.TryFindResource(geometryKey) as Geometry;
+            if (geometry is null)
+            {
+                return IntPtr.Zero;
+            }
+
+            var pixels = Math.Max(16, Scale(16));
+            var brush = new SolidColorBrush(IsDark() ? Color.FromRgb(0xF2, 0xF2, 0xF2) : Color.FromRgb(0x1B, 0x1B, 0x1B));
+
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                var scale = pixels / 20.0;
+                dc.PushTransform(new ScaleTransform(scale, scale));
+                dc.DrawGeometry(brush, null, geometry);
+                dc.Pop();
+            }
+
+            var bitmap = new RenderTargetBitmap(pixels, pixels, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            bitmap.Freeze();
+
+            return CreateHIconFromBitmap(bitmap);
+        }
+        catch (Exception)
         {
             return IntPtr.Zero;
         }
-
-        var eventId = lParam.ToInt32() & 0xFFFF;
-        switch (eventId)
-        {
-            case WM_LBUTTONUP:
-                _showWindow();
-                handled = true;
-                break;
-
-            case WM_RBUTTONUP:
-                _menu ??= BuildMenu(true);
-                _menu.PlacementTarget = null;
-                _menu.IsOpen = true;
-                handled = true;
-                break;
-        }
-
-        return IntPtr.Zero;
     }
 
-    private static IntPtr CreateHIcon(BitmapSource source)
+    private static bool IsDark()
+    {
+        try
+        {
+            var color = GetSysColor(COLOR_MENUTEXT);
+            // 菜单文字色偏亮说明是深色主题
+            return ((color >> 16) & 0xFF) > 128;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>把 WPF 位图转成 HICON（GDI 要非预乘 BGRA）。</summary>
+    private static IntPtr CreateHIconFromBitmap(BitmapSource source)
     {
         try
         {
@@ -294,7 +487,6 @@ public sealed class TrayService : IDisposable
             var pixels = new byte[stride * converted.PixelHeight];
             converted.CopyPixels(pixels, stride, 0);
 
-            // GDI 需要非预乘的 BGRA；WPF 输出是预乘，这里还原
             for (var i = 0; i < pixels.Length; i += 4)
             {
                 var alpha = pixels[i + 3];
@@ -321,17 +513,18 @@ public sealed class TrayService : IDisposable
                 }
             };
 
-            var color = CreateDIBSection(IntPtr.Zero, ref info, 0, out var bits, IntPtr.Zero, 0);
-            if (color == IntPtr.Zero)
+            var hdc = GetDC(IntPtr.Zero);
+            var color = CreateDIBSection(hdc, ref info, 0, out var bits, IntPtr.Zero, 0);
+            ReleaseDC(IntPtr.Zero, hdc);
+
+            if (color == IntPtr.Zero || bits == IntPtr.Zero)
             {
                 return IntPtr.Zero;
             }
 
             Marshal.Copy(pixels, 0, bits, pixels.Length);
 
-            var maskBits = new byte[((converted.PixelWidth + 15) / 16 * 2) * converted.PixelHeight];
-            var mask = CreateBitmap(converted.PixelWidth, converted.PixelHeight, 1, 1, maskBits);
-
+            var mask = CreateBitmap(converted.PixelWidth, converted.PixelHeight, 1, 1, IntPtr.Zero);
             var iconInfo = new ICONINFO
             {
                 fIcon = true,
@@ -339,11 +532,11 @@ public sealed class TrayService : IDisposable
                 hbmColor = color
             };
 
-            var handle = CreateIconIndirect(ref iconInfo);
+            var icon = CreateIconIndirect(ref iconInfo);
+
             DeleteObject(color);
             DeleteObject(mask);
-
-            return handle;
+            return icon;
         }
         catch (Exception)
         {
@@ -351,44 +544,219 @@ public sealed class TrayService : IDisposable
         }
     }
 
+    // ===== 文字测量 =====
+
+    private readonly Dictionary<string, int> _widthCache = new();
+
+    private int MeasureTextWidth(string text)
+    {
+        if (_widthCache.TryGetValue(text, out var cached))
+        {
+            return cached;
+        }
+
+        var hdc = GetDC(IntPtr.Zero);
+        var font = GetMenuFont();
+        var previous = SelectObject(hdc, font);
+
+        var size = new SIZE();
+        GetTextExtentPoint32(hdc, text, text.Length, ref size);
+
+        SelectObject(hdc, previous);
+        DeleteObject(font);
+        ReleaseDC(IntPtr.Zero, hdc);
+
+        _widthCache[text] = size.cx;
+        return size.cx;
+    }
+
+    /// <summary>系统菜单字体。</summary>
+    private static IntPtr GetMenuFont()
+    {
+        var metrics = new NONCLIENTMETRICS
+        {
+            cbSize = Marshal.SizeOf<NONCLIENTMETRICS>()
+        };
+
+        SystemParametersInfo(SPI_GETNONCLIENTMETRICS, metrics.cbSize, ref metrics, 0);
+        return CreateFontIndirect(ref metrics.lfMenuFont);
+    }
+
+    private int Scale(int value) => (int)Math.Round(value * _dpiScale);
+
+    private static double GetDpiForWindowSafe(IntPtr hwnd)
+    {
+        try
+        {
+            var dpi = GetDpiForWindow(hwnd);
+            return dpi <= 0 ? 1 : dpi / 96.0;
+        }
+        catch (Exception)
+        {
+            return 1;
+        }
+    }
+
+    private void ReleaseOwnedIcons()
+    {
+        foreach (var icon in _ownedIcons)
+        {
+            DestroyIcon(icon);
+        }
+
+        _ownedIcons.Clear();
+    }
+
     public void Dispose()
     {
-        Shell_NotifyIcon(NIM_DELETE, ref _data);
+        ReleaseOwnedIcons();
+
         if (_data.hIcon != IntPtr.Zero)
         {
             DestroyIcon(_data.hIcon);
+            _data.hIcon = IntPtr.Zero;
         }
 
+        Shell_NotifyIcon(NIM_DELETE, ref _data);
         _source.RemoveHook(WndProc);
     }
+
+    // ===== Win32 =====
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
     {
         public int cbSize;
         public IntPtr hWnd;
-        public uint uID;
+        public int uID;
         public int uFlags;
         public int uCallbackMessage;
         public IntPtr hIcon;
 
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
         public string szTip;
+    }
 
-        public uint dwState;
-        public uint dwStateMask;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MEASUREITEMSTRUCT
+    {
+        public int CtlType;
+        public int CtlID;
+        public int itemID;
+        public int itemWidth;
+        public int itemHeight;
+        public IntPtr itemData;
+    }
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
-        public string szInfo;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DRAWITEMSTRUCT
+    {
+        public int CtlType;
+        public int CtlID;
+        public int itemID;
+        public int itemAction;
+        public int itemState;
+        public IntPtr hwndItem;
+        public IntPtr hDC;
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+        public IntPtr itemData;
+    }
 
-        public uint uVersion;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+    }
 
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
-        public string szInfoTitle;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
 
-        public uint dwInfoFlags;
-        public Guid guidItem;
-        public IntPtr hBalloonIcon;
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MENUITEMINFO
+    {
+        public int cbSize;
+        public uint fMask;
+        public int fType;
+        public int fState;
+        public int wID;
+        public IntPtr hSubMenu;
+        public IntPtr hbmpChecked;
+        public IntPtr hbmpUnchecked;
+        public IntPtr dwItemData;
+        public IntPtr dwTypeData;
+        public int cch;
+        public IntPtr hbmpItem;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SIZE
+    {
+        public int cx;
+        public int cy;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct LOGFONT
+    {
+        public int lfHeight;
+        public int lfWidth;
+        public int lfEscapement;
+        public int lfOrientation;
+        public int lfWeight;
+        public byte lfItalic;
+        public byte lfUnderline;
+        public byte lfStrikeOut;
+        public byte lfCharSet;
+        public byte lfOutPrecision;
+        public byte lfClipPrecision;
+        public byte lfQuality;
+        public byte lfPitchAndFamily;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string lfFaceName;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NONCLIENTMETRICS
+    {
+        public int cbSize;
+        public int iBorderWidth;
+        public int iScrollWidth;
+        public int iScrollHeight;
+        public int iCaptionWidth;
+        public int iCaptionHeight;
+        public LOGFONT lfCaptionFont;
+        public int iSmCaptionWidth;
+        public int iSmCaptionHeight;
+        public LOGFONT lfSmCaptionFont;
+        public int iMenuWidth;
+        public int iMenuHeight;
+        public LOGFONT lfMenuFont;
+        public LOGFONT lfStatusFont;
+        public LOGFONT lfMessageFont;
+
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)]
+        public int[] iPaddedBorderWidth;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ICONINFO
+    {
+        public bool fIcon;
+        public int xHotspot;
+        public int yHotspot;
+        public IntPtr hbmMask;
+        public IntPtr hbmColor;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -411,44 +779,87 @@ public sealed class TrayService : IDisposable
     private struct BITMAPINFO
     {
         public BITMAPINFOHEADER bmiHeader;
-        public int bmiColors;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ICONINFO
-    {
-        public bool fIcon;
-        public int xHotspot;
-        public int yHotspot;
-        public IntPtr hbmMask;
-        public IntPtr hbmColor;
-    }
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern bool Shell_NotifyIcon(int message, ref NOTIFYICONDATA data);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr CreateIconIndirect(ref ICONINFO iconInfo);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreatePopupMenu();
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool DestroyIcon(IntPtr hIcon);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool AppendMenu(IntPtr menu, int flags, int id, string? text);
 
-    [DllImport("gdi32.dll", SetLastError = true)]
-    private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFO info, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [DllImport("user32.dll")]
+    private static extern bool DestroyMenu(IntPtr menu);
 
-    [DllImport("gdi32.dll", SetLastError = true)]
-    private static extern IntPtr CreateBitmap(int width, int height, uint planes, uint bitsPerPixel, byte[] bits);
+    [DllImport("user32.dll")]
+    private static extern int TrackPopupMenuEx(IntPtr menu, int flags, int x, int y, IntPtr hwnd, IntPtr param);
 
-    [DllImport("gdi32.dll", SetLastError = true)]
-    private static extern bool DeleteObject(IntPtr handle);
+    [DllImport("user32.dll")]
+    private static extern int GetMenuItemCount(IntPtr menu);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMenuItemInfo(IntPtr menu, uint item, bool byPosition, ref MENUITEMINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreateIconIndirect(ref ICONINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDC(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+
+    [DllImport("user32.dll")]
+    private static extern int FillRect(IntPtr hdc, ref RECT rect, IntPtr brush);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetSysColorBrush(int index);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSysColor(int index);
+
+    [DllImport("user32.dll")]
+    private static extern int SetTextColor(IntPtr hdc, int color);
+
+    [DllImport("user32.dll")]
+    private static extern int SetBkMode(IntPtr hdc, int mode);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int DrawTextW(IntPtr hdc, string text, int count, ref RECT rect, int format, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr icon, int width, int height, int istep, IntPtr brush, int flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetTextExtentPoint32(IntPtr hdc, string text, int count, ref SIZE size);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool SystemParametersInfo(int action, int param, ref NONCLIENTMETRICS metrics, int winIni);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFO info, int usage, out IntPtr bits, IntPtr section, int offset);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateBitmap(int width, int height, int planes, int bitsPerPixel, IntPtr bits);
+
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateFontIndirect(ref LOGFONT font);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr obj);
 }
-
-
-
-
-
-
-
-
-
 

@@ -45,7 +45,12 @@
                 <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,14">
                     <TextBlock Text="类型" FontSize="12"
                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ComboBox x:Name="TypeCombo" SelectedIndex="0" SelectionChanged="OnTypeChanged">
+                    <ComboBox x:Name="TypeCombo" SelectedIndex="0" SelectionChanged="OnTypeChanged" Style="{StaticResource ComboBoxStyle}" >
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Content}" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
                         <ComboBoxItem Content="IP 地址" Tag="ip" />
                         <ComboBoxItem Content="网段" Tag="cidr" />
                         <ComboBoxItem Content="域名" Tag="domain" />
@@ -71,7 +76,16 @@
                 <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,14">
                     <TextBlock Text="走哪张网卡" FontSize="12"
                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ComboBox x:Name="AdapterCombo" DisplayMemberPath="Label" />
+                    <Grid>
+                        <ComboBox x:Name="AdapterCombo" DisplayMemberPath="Label"
+                                  Style="{StaticResource ComboBoxStyle}"
+                                  SelectionChanged="OnAdapterChanged" />
+                        <!-- 没选网卡时显示的占位提示 -->
+                        <TextBlock x:Name="AdapterPlaceholder" Text="请选择目标网卡"
+                                   FontSize="14" Foreground="{StaticResource TextTertiaryBrush}"
+                                   Margin="11,0,0,0" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" />
+                    </Grid>
                     <TextBlock x:Name="AdapterHint" FontSize="12"
                                Foreground="{StaticResource TextTertiaryBrush}" Margin="0,6,0,0" />
                 </StackPanel>
@@ -103,12 +117,15 @@
                 BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0"
                 Padding="24,12">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <ui:Button Content="取消" Appearance="Secondary" Margin="0,0,8,0" Click="OnCancel" />
-                <ui:Button Content="保存" Appearance="Primary" Click="OnSave" />
+                <Button Content="取消" Style="{StaticResource BtnSecondary}" Margin="0,0,8,0"
+                        Click="OnCancel" />
+                <Button Content="保存" Style="{StaticResource BtnPrimary}" Click="OnSave" />
             </StackPanel>
         </Border>
     </Grid>
 </ui:FluentWindow>
+
+
 
 
 

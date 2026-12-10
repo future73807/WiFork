@@ -146,19 +146,23 @@ public partial class MainWindow : UiFluentWindow
 
     private void HighlightNav(string page)
     {
-        var buttons = new Dictionary<string, UiButton>
+        var buttons = new Dictionary<string, (System.Windows.Controls.Button Button, Controls.Icon Icon)>
         {
-            ["home"] = NavHome,
-            ["rules"] = NavRules,
-            ["backups"] = NavBackups,
-            ["about"] = NavAbout
+            ["home"] = (NavHome, NavHomeIcon),
+            ["rules"] = (NavRules, NavRulesIcon),
+            ["backups"] = (NavBackups, NavBackupsIcon),
+            ["about"] = (NavAbout, NavAboutIcon)
         };
 
-        foreach (var (key, button) in buttons)
+        var accent = (Brush)FindResource("AccentBrush");
+        var normal = (Brush)FindResource("TextPrimaryBrush");
+
+        foreach (var (key, item) in buttons)
         {
-            // 选中项用强调色，其余用透明，保证四项都看得见
-            button.Appearance = key == page ? ControlAppearance.Primary : ControlAppearance.Transparent;
-            button.FontWeight = key == page ? FontWeights.SemiBold : FontWeights.Normal;
+            // 选中项：白底 + 左侧强调条 + 加粗；图标同步换成强调色
+            var active = key == page;
+            item.Button.Tag = active ? "active" : null;
+            item.Icon.Foreground = active ? accent : normal;
         }
     }
 

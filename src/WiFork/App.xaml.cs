@@ -90,8 +90,9 @@ public partial class App : Application
             MainWindowRef.RenderToPng(Path.Combine(dir, $"{page}.png"));
         }
 
-        // 托盘菜单也要单独渲染，确认图标与圆角样式
-        MainWindowRef.TrayRef?.RenderMenuToPng(Path.Combine(dir, "tray-menu.png"), true);
+        // 托盘菜单是 Win32 原生菜单，由系统绘制，无法离线渲染成 PNG；
+        // 这里改成把菜单项文案写进文本文件，便于核对条目与顺序。
+        WriteTrayMenuReport(dir);
 
         // 新增规则弹窗另外是一级界面，也截一张
         await RenderRuleDialogAsync(dir);
@@ -152,6 +153,33 @@ public partial class App : Application
         {
             TryLog($"弹窗截图失败：{ex.GetType().Name} {ex.Message} @ {ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}");
         }
+    }
+
+    /// <summary>把托盘的两种状态菜单项写出来，并对原生菜单做一次构造自检。</summary>
+    private void WriteTrayMenuReport(string dir)
+    {
+        var tray = MainWindowRef?.TrayRef;
+        if (tray is null)
+        {
+            return;
+        }
+
+        var lines = new List<string>
+        {
+            "托盘右键菜单：Win32 原生 TrackPopupMenuEx，项用 MF_OWNERDRAW 自绘 16px 图标",
+            string.Empty,
+            "[分流已关闭]"
+        };
+
+        lines.AddRange(tray.MenuTexts(false).Select((text, index) => $"  {index + 1}. {text}"));
+        lines.Add(string.Empty);
+        lines.Add("[分流已开启]");
+        lines.AddRange(tray.MenuTexts(true).Select((text, index) => $"  {index + 1}. {text}"));
+        lines.Add(string.Empty);
+        lines.Add("--- 原生菜单构造自检 ---");
+        lines.AddRange(tray.CheckNativeMenu(false));
+
+        File.WriteAllLines(Path.Combine(dir, "tray-menu.txt"), lines);
     }
 
     /// <summary>读取命令行参数值，形如 --page rules。</summary>

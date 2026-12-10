@@ -7,6 +7,8 @@
             <ResourceDictionary.MergedDictionaries>
                 <ui:ThemesDictionary Theme="Light" />
                 <ui:ControlsDictionary />
+                <!-- 图标几何先加载，Design.xaml 里的下拉箭头要用 -->
+                <ResourceDictionary Source="Assets/Icons.xaml" />
                 <ResourceDictionary Source="Assets/Design.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

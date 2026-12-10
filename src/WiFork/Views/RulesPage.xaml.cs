@@ -3,14 +3,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using UiFluentWindow = Wpf.Ui.Controls.FluentWindow;
-using UiButton = Wpf.Ui.Controls.Button;
-using UiTextBox = Wpf.Ui.Controls.TextBox;
 using UiToggleSwitch = Wpf.Ui.Controls.ToggleSwitch;
-using UiSymbolIcon = Wpf.Ui.Controls.SymbolIcon;
-using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
-using ControlAppearance = Wpf.Ui.Controls.ControlAppearance;
-using InfoBarSeverity = Wpf.Ui.Controls.InfoBarSeverity;
 using WiFork.Models;
 using WiFork.Services;
 
@@ -27,6 +20,39 @@ public partial class RulesPage : UserControl
     public RulesPage()
     {
         InitializeComponent();
+
+        // 网卡卡片按行宽均分，等价于旧版 grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))
+        SizeChanged += (_, _) => ApplyAdapterWidths();
+    }
+
+    /// <summary>最小 280，间距 10，按可用宽度算每行几张、每张多宽。</summary>
+    private void ApplyAdapterWidths()
+    {
+        // 用页面宽度算：WrapPanel 的 ActualWidth 是内容宽，会自我收缩，不能用
+        var available = ActualWidth;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        const double minimum = 280;
+        const double gap = 10;
+
+        var columns = (int)Math.Floor((available + gap) / (minimum + gap));
+        columns = Math.Max(1, columns);
+
+        var width = (available - gap * (columns - 1)) / columns;
+
+        foreach (var list in new[] { PhysicalList, VirtualList })
+        {
+            foreach (var item in list.Items)
+            {
+                if (item is FrameworkElement element)
+                {
+                    element.Width = width;
+                }
+            }
+        }
     }
 
     public void Attach(AppServices services, MainWindow window)
@@ -61,7 +87,6 @@ public partial class RulesPage : UserControl
         {
             RulesList.Visibility = Visibility.Collapsed;
             RulesEmpty.Visibility = Visibility.Visible;
-            RulesEmpty.Text = "还没有规则\n点「新增规则」，填要访问的地址，再选它该走哪张网卡。其余流量不受影响。";
         }
         else
         {
@@ -70,21 +95,42 @@ public partial class RulesPage : UserControl
             RulesEmpty.Visibility = Visibility.Collapsed;
         }
 
-        // 网卡分两组：物理直接展示，虚拟折叠
+        // 网卡分两组：物理直接展示，虚拟默认折叠
         var usedIndexes = _rules.Select(rule => rule.AdapterIndex).ToHashSet();
 
         var physical = _adapters.Where(a => a.IsPhysical).ToList();
         var virtualAdapters = _adapters.Where(a => !a.IsPhysical).ToList();
 
         PhysicalList.ItemsSource = physical.Select(a => RenderAdapterCard(a, usedIndexes)).ToList();
+        PhysicalCount.Text = $"({physical.Count} 张)";
+        PhysicalGroup.Visibility = physical.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        PhysicalList.Visibility = physical.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        VirtualExpander.Header = $"虚拟 / 系统网卡（{virtualAdapters.Count} 张）";
-        VirtualExpander.IsEnabled = virtualAdapters.Count > 0;
         VirtualList.ItemsSource = virtualAdapters.Select(a => RenderAdapterCard(a, usedIndexes)).ToList();
+        VirtualCount.Text = $"({virtualAdapters.Count} 张)";
+        VirtualGroup.Visibility = virtualAdapters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         _window.SetSubtitle($"共 {_rules.Count} 条规则，启用 {_rules.Count(r => r.Enabled)} 条");
+
+        ApplyAdapterWidths();
+    }
+
+    /// <summary>折叠 / 展开物理网卡分组。</summary>
+    private void OnTogglePhysical(object sender, RoutedEventArgs e)
+    {
+        var open = (PhysicalHeader.Tag as string) != "open";
+        PhysicalHeader.Tag = open ? "open" : "closed";
+        PhysicalList.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        PhysicalChevron.RenderTransform = new RotateTransform(open ? 0 : -90);
+        PhysicalChevron.RenderTransformOrigin = new Point(0.5, 0.5);
+    }
+
+    /// <summary>折叠 / 展开虚拟网卡分组。</summary>
+    private void OnToggleVirtual(object sender, RoutedEventArgs e)
+    {
+        var open = (VirtualHeader.Tag as string) != "open";
+        VirtualHeader.Tag = open ? "open" : "closed";
+        VirtualList.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        VirtualChevronRotate.Angle = open ? 0 : -90;
     }
 
     /// <summary>一行规则：目标与网卡，右侧按钮组，启用开关在最右。</summary>
@@ -92,17 +138,20 @@ public partial class RulesPage : UserControl
     {
         var outer = new Border
         {
-            Background = (Brush)Application.Current.Resources["ControlFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"],
+            Background = (Brush)FindResource("LayerBrush"),
+            BorderBrush = (Brush)FindResource("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(18, 12, 16, 12),
             Margin = new Thickness(0, 0, 0, 8),
+            Effect = (System.Windows.Media.Effects.Effect)FindResource("CardShadow"),
             Opacity = rule.Enabled ? 1 : 0.6
         };
 
+        // 目标 / 网卡 / 操作 三栏，开关在最右
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 150, MaxWidth = 190 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         // 左：名称 + 目标 chips + 备注
@@ -111,29 +160,16 @@ public partial class RulesPage : UserControl
         left.Children.Add(new TextBlock
         {
             Text = rule.Name,
-            FontWeight = FontWeights.SemiBold
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis
         });
 
         var chips = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         foreach (var target in rule.Targets)
         {
-            chips.Children.Add(new Border
-            {
-                Background = rule.Type == "domain"
-                    ? (Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"]
-                    : (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"],
-                CornerRadius = new CornerRadius(999),
-                Padding = new Thickness(8, 1, 8, 1),
-                Margin = new Thickness(0, 0, 6, 0),
-                Child = new TextBlock
-                {
-                    Text = target,
-                    FontSize = 12,
-                    Foreground = rule.Type == "domain"
-                        ? (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"]
-                        : Brushes.White
-                }
-            });
+            chips.Children.Add(MakeTag(target, rule.Type == "domain" ? "default" : "accent"));
         }
         left.Children.Add(chips);
 
@@ -143,53 +179,62 @@ public partial class RulesPage : UserControl
             {
                 Text = rule.Note,
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
+                Foreground = (Brush)FindResource("TextTertiaryBrush"),
                 Margin = new Thickness(0, 4, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
         }
 
-        // 网卡名与下一跳
+        Grid.SetColumn(left, 0);
+        grid.Children.Add(left);
+
+        // 中：网卡名与下一跳
         var adapter = _adapters.FirstOrDefault(a => a.Index == rule.AdapterIndex);
         var adapterName = adapter?.Name ?? (string.IsNullOrEmpty(rule.AdapterName) ? "未指定" : rule.AdapterName);
         var nextHop = !string.IsNullOrWhiteSpace(rule.NextHop)
             ? rule.NextHop
             : adapter?.Gateways.FirstOrDefault() ?? "无网关";
 
-        left.Children.Add(new TextBlock
+        var middle = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 16, 0) };
+        middle.Children.Add(new TextBlock
         {
-            Text = $"{adapterName}　下一跳 {nextHop}",
+            Text = adapterName,
             FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
-            Margin = new Thickness(0, 6, 0, 0)
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        middle.Children.Add(new TextBlock
+        {
+            Text = $"下一跳 {nextHop}",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextTertiaryBrush"),
+            Margin = new Thickness(0, 2, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
         });
 
-        Grid.SetColumn(left, 0);
-        grid.Children.Add(left);
+        Grid.SetColumn(middle, 1);
+        grid.Children.Add(middle);
 
         // 右：编辑 / 删除 / 开关
         var tools = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0)
+            VerticalAlignment = VerticalAlignment.Center
         };
 
-        var editButton = new UiButton
+        var editButton = new Button
         {
-            Content = "编辑",
-            Icon = new UiSymbolIcon { Symbol = SymbolRegular.Edit24 },
-            Appearance = ControlAppearance.Secondary,
-            Margin = new Thickness(0, 0, 6, 0)
+            Style = (Style)FindResource("BtnSecondary"),
+            Margin = new Thickness(0, 0, 6, 0),
+            Content = BuildIconText("IconEdit", "编辑")
         };
         editButton.Click += (_, _) => OpenRuleDialog(rule);
 
-        var deleteButton = new UiButton
+        var deleteButton = new Button
         {
-            Content = "删除",
-            Icon = new UiSymbolIcon { Symbol = SymbolRegular.Delete24 },
-            Appearance = ControlAppearance.Secondary,
-            Margin = new Thickness(0, 0, 10, 0)
+            Style = (Style)FindResource("BtnSecondary"),
+            Margin = new Thickness(0, 0, 10, 0),
+            Content = BuildIconText("IconDelete", "删除")
         };
         deleteButton.Click += async (_, _) => await DeleteRuleAsync(rule);
 
@@ -204,59 +249,99 @@ public partial class RulesPage : UserControl
         tools.Children.Add(deleteButton);
         tools.Children.Add(toggle);
 
-        Grid.SetColumn(tools, 1);
+        Grid.SetColumn(tools, 2);
         grid.Children.Add(tools);
 
         outer.Child = grid;
         return outer;
     }
 
-    /// <summary>一张网卡卡片：图标 + 名称 + 描述，右上角新建入口，下面是状态与参数。</summary>
+    /// <summary>一张网卡卡片：左边缘强调条 + 图标 + 名称 + 右上角新建入口，下面状态与参数。</summary>
     private FrameworkElement RenderAdapterCard(AdapterInfo adapter, HashSet<int> usedIndexes)
     {
         var isUsed = usedIndexes.Contains(adapter.Index);
 
+        var grid = new Grid { MinWidth = 280 };
+
         var outer = new Border
         {
-            Background = (Brush)Application.Current.Resources["ControlFillColorDefaultBrush"],
-            BorderBrush = (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"],
+            Background = (Brush)FindResource("LayerBrush"),
+            BorderBrush = (Brush)FindResource("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 14, 16, 14),
-            Margin = new Thickness(0, 0, 0, 8)
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 0, 10),
+            Effect = (System.Windows.Media.Effects.Effect)FindResource("CardShadow")
         };
 
-        var stack = new StackPanel();
+        // 卡片内部再包一层：左边缘 3px 强调条压在卡片内侧
+        var inner = new Grid();
 
-        // 标题行：图标 + 名称 + 右上角按钮
+        var stripe = new Border
+        {
+            Width = 3,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Background = isUsed
+                ? (Brush)FindResource("AccentBrush")
+                : adapter.IsUp
+                    ? (Brush)FindResource("OkBrush")
+                    : Brushes.Transparent
+        };
+        inner.Children.Add(stripe);
+
+        var stack = new StackPanel { Margin = new Thickness(16, 14, 16, 14) };
+
+        // 标题行：图标块 + 名称 + 右上角按钮。
+        // 用 Grid 的星列约束文字宽度，名称和描述才能正常截断，不会顶到按钮下面
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var nameRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var nameRow = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        nameRow.Children.Add(new UiSymbolIcon
+        var iconBox = new Border
         {
-            Symbol = adapter.Kind switch
-            {
-                "wired" => SymbolRegular.PlugConnected24,
-                "wireless" => SymbolRegular.Wifi124,
-                "bluetooth" => SymbolRegular.Bluetooth24,
-                _ => SymbolRegular.Globe24
-            },
-            FontSize = 18,
+            Width = 30,
+            Height = 30,
+            CornerRadius = new CornerRadius(6),
+            Background = (Brush)FindResource("LayerSubtleBrush"),
             VerticalAlignment = VerticalAlignment.Center
-        });
+        };
+        iconBox.Child = new Controls.Icon
+        {
+            Data = (Geometry)FindResource(adapter.Kind switch
+            {
+                "wired" => "IconPlug",
+                "wireless" => "IconWifi",
+                _ => "IconGlobe"
+            }),
+            Size = 17,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(iconBox, 0);
+        nameRow.Children.Add(iconBox);
 
-        var titleBox = new StackPanel { Margin = new Thickness(10, 0, 0, 0) };
-        titleBox.Children.Add(new TextBlock { Text = adapter.Name, FontWeight = FontWeights.SemiBold });
+        var titleBox = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        titleBox.Children.Add(new TextBlock
+        {
+            Text = adapter.Name,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
         titleBox.Children.Add(new TextBlock
         {
             Text = string.IsNullOrWhiteSpace(adapter.Description) ? "无描述" : adapter.Description,
             FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"],
+            Foreground = (Brush)FindResource("TextTertiaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
+        Grid.SetColumn(titleBox, 1);
         nameRow.Children.Add(titleBox);
 
         Grid.SetColumn(nameRow, 0);
@@ -264,12 +349,12 @@ public partial class RulesPage : UserControl
 
         if (adapter.Usable)
         {
-            var useButton = new UiButton
+            var useButton = new Button
             {
-                Content = "用它新建规则",
-                Icon = new UiSymbolIcon { Symbol = SymbolRegular.Add24 },
-                Appearance = ControlAppearance.Secondary,
-                VerticalAlignment = VerticalAlignment.Top
+                Style = (Style)FindResource("BtnSecondary"),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(8, 0, 0, 0),
+                Content = BuildIconText("IconAdd", "用它新建规则")
             };
             useButton.Click += (_, _) => OpenRuleDialog(null, adapter);
 
@@ -280,84 +365,110 @@ public partial class RulesPage : UserControl
         stack.Children.Add(head);
 
         // 状态标签
-        var tags = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        tags.Children.Add(MakeTag(adapter.IsUp ? "已连接" : adapter.Status, adapter.IsUp ? "#0E700E" : "#8A8A8A", adapter.IsUp));
-        tags.Children.Add(MakeTag(adapter.KindLabel, "#5C5C5C", false));
+        var tags = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        tags.Children.Add(MakeTag(
+            adapter.IsUp ? "已连接" : adapter.Status,
+            adapter.IsUp ? "ok" : "default"));
+        tags.Children.Add(MakeTag(adapter.KindLabel, "default"));
         if (isUsed)
         {
-            tags.Children.Add(MakeTag("规则在用", "#0F6CBD", true));
+            tags.Children.Add(MakeTag("规则在用", "accent"));
         }
         stack.Children.Add(tags);
 
-        // 参数：IPv4 / 网关 / 速度 / 索引
-        var stats = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+        // 参数：两列，IPv4 / 网关，速度 / 索引
+        var stats = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         stats.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stats.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var ipv4 = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-            Text = $"IPv4 {(adapter.Ipv4.Count > 0 ? string.Join(", ", adapter.Ipv4) : "未分配")}"
-        };
-        var gateway = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-            Text = $"网关 {(adapter.Gateways.Count > 0 ? string.Join(", ", adapter.Gateways) : "无")}"
-        };
-        var speed = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-            Text = $"速度 {(string.IsNullOrWhiteSpace(adapter.Speed) ? "—" : adapter.Speed)}"
-        };
-        var indexText = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-            Text = $"索引 {adapter.Index}"
-        };
-
-        Grid.SetColumn(ipv4, 0);
-        Grid.SetRow(ipv4, 0);
-        stats.Children.Add(ipv4);
-        Grid.SetColumn(gateway, 1);
-        stats.Children.Add(gateway);
-
-        var stats2 = new Grid { Margin = new Thickness(0, 4, 0, 0) };
-        stats2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        stats2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(speed, 0);
-        stats2.Children.Add(speed);
-        Grid.SetColumn(indexText, 1);
-        stats2.Children.Add(indexText);
+        AddStat(stats, 0, 0, "IPv4", adapter.Ipv4.Count > 0 ? string.Join(", ", adapter.Ipv4) : "未分配");
+        AddStat(stats, 1, 0, "网关", adapter.Gateways.Count > 0 ? string.Join(", ", adapter.Gateways) : "无");
+        AddStat(stats, 0, 1, "速度", string.IsNullOrWhiteSpace(adapter.Speed) ? "—" : adapter.Speed);
+        AddStat(stats, 1, 1, "索引", adapter.Index.ToString());
+        stats.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        stats.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         stack.Children.Add(stats);
-        stack.Children.Add(stats2);
 
-        outer.Child = stack;
-        return outer;
+        inner.Children.Add(stack);
+        outer.Child = inner;
+        grid.Children.Add(outer);
+        return grid;
     }
 
-    private static FrameworkElement MakeTag(string text, string color, bool filled)
+    /// <summary>网卡参数的一格：灰色标签 + 深色数值。</summary>
+    private void AddStat(Grid grid, int column, int row, string label, string value)
     {
-        var brush = (Color)ColorConverter.ConvertFromString(color);
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, row == 0 ? 0 : 4, 12, 0)
+        };
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush")
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = value,
+            FontSize = 12,
+            FontWeight = FontWeights.Medium,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            Margin = new Thickness(6, 0, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+
+        Grid.SetColumn(panel, column);
+        Grid.SetRow(panel, row);
+        grid.Children.Add(panel);
+    }
+
+    /// <summary>标签：默认灰底 / ok 绿底 / accent 蓝底。</summary>
+    private Border MakeTag(string text, string variant)
+    {
+        var (background, foreground, border) = variant switch
+        {
+            "ok" => ("OkSoftBrush", "OkBrush", Brushes.Transparent),
+            "accent" => ("AccentSoftBrush", "AccentBrush", Brushes.Transparent),
+            "bad" => ("BadSoftBrush", "BadBrush", Brushes.Transparent),
+            _ => ("LayerSubtleBrush", "TextSecondaryBrush", (Brush)FindResource("StrokeBrush"))
+        };
+
         return new Border
         {
-            Background = new SolidColorBrush(filled ? Color.FromArgb(30, brush.R, brush.G, brush.B) : Colors.Transparent),
-            BorderBrush = filled ? Brushes.Transparent : new SolidColorBrush(Color.FromArgb(40, brush.R, brush.G, brush.B)),
+            Background = (Brush)FindResource(background),
+            BorderBrush = border,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(999),
             Padding = new Thickness(8, 1, 8, 1),
             Margin = new Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = text,
                 FontSize = 12,
-                Foreground = new SolidColorBrush(brush)
+                Foreground = (Brush)FindResource(foreground)
             }
         };
+    }
+
+    /// <summary>图标 16px + 文字，按钮内容统一走这里。</summary>
+    private StackPanel BuildIconText(string iconKey, string text)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(new Controls.Icon
+        {
+            Data = (Geometry)FindResource(iconKey),
+            Size = 16,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            Margin = new Thickness(0, 0, 8, 0)
+        });
+        panel.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+        return panel;
     }
 
     private async Task ToggleRuleAsync(RuleConfig rule, bool next)
@@ -482,6 +593,8 @@ public partial class RulesPage : UserControl
         MessageBox.Show(message, title, MessageBoxButton.OK, icon);
     }
 }
+
+
 
 
 

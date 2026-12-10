@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using WiFork.Models;
 using WiFork.Services;
 
@@ -56,24 +57,100 @@ public partial class BackupsPage : UserControl
 
         if (_backups.Count == 0)
         {
-            BackupsGrid.Visibility = Visibility.Collapsed;
-            EmptyText.Visibility = Visibility.Visible;
-            EmptyText.Text = "还没有备份\n每次开启与关闭分流前都会自动备份完整路由表，也可以点「立即备份」手动创建。";
+            TableBox.Visibility = Visibility.Collapsed;
+            EmptyBox.Visibility = Visibility.Visible;
         }
         else
         {
-            BackupsGrid.ItemsSource = _backups.Select(item => new BackupRow(
-                item.File,
-                ReasonLabels.GetValueOrDefault(item.Reason, string.IsNullOrEmpty(item.Reason) ? "—" : item.Reason),
-                item.Count,
-                FormatTime(item.CreatedAt),
-                item.File)).ToList();
-
-            BackupsGrid.Visibility = Visibility.Visible;
-            EmptyText.Visibility = Visibility.Collapsed;
+            BackupsList.ItemsSource = _backups.Select(RenderRow).ToList();
+            TableBox.Visibility = Visibility.Visible;
+            EmptyBox.Visibility = Visibility.Collapsed;
         }
 
         _window.SetSubtitle($"共 {_backups.Count} 个备份");
+    }
+
+    /// <summary>一行备份：文件 / 触发 / 条数 / 时间 / 恢复按钮。</summary>
+    private FrameworkElement RenderRow(BackupEntry item)
+    {
+        var grid = new Grid { Height = 40 };
+
+        AddColumn(grid, new GridLength(2, GridUnitType.Star));
+        AddColumn(grid, new GridLength(1, GridUnitType.Star));
+        AddColumn(grid, new GridLength(1, GridUnitType.Star));
+        AddColumn(grid, new GridLength(1.4, GridUnitType.Star));
+        AddColumn(grid, new GridLength(100));
+
+        grid.Children.Add(new Border
+        {
+            BorderBrush = (Brush)FindResource("StrokeBrush"),
+            BorderThickness = new Thickness(0, 0, 0, 1)
+        });
+
+        var reason = ReasonLabels.GetValueOrDefault(
+            item.Reason,
+            string.IsNullOrEmpty(item.Reason) ? "—" : item.Reason);
+
+        AddCell(grid, 0, item.File);
+        AddCell(grid, 1, reason);
+        AddCell(grid, 2, item.Count.ToString());
+        AddCell(grid, 3, FormatTime(item.CreatedAt));
+
+        var restore = new Button
+        {
+            Style = (Style)FindResource("BtnSecondary"),
+            Height = 28,
+            Padding = new Thickness(10, 0, 10, 0),
+            FontSize = 12,
+            Tag = item.File,
+            Content = BuildIconText("IconRestore", "恢复", 14),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        restore.Click += OnRestore;
+
+        Grid.SetColumn(restore, 4);
+        grid.Children.Add(restore);
+
+        return grid;
+    }
+
+    /// <summary>图标 + 文字的按钮内容。</summary>
+    private static StackPanel BuildIconText(string iconKey, string text, double iconSize)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+
+        panel.Children.Add(new Controls.Icon
+        {
+            Data = (Geometry)Application.Current.FindResource(iconKey),
+            Size = iconSize,
+            Foreground = (Brush)Application.Current.FindResource("TextPrimaryBrush"),
+            Margin = new Thickness(0, 0, 6, 0)
+        });
+
+        panel.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+        return panel;
+    }
+
+    private static void AddColumn(Grid grid, GridLength width)
+    {
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+    }
+
+    private void AddCell(Grid grid, int column, string text)
+    {
+        var cell = new TextBlock
+        {
+            Text = text,
+            FontSize = 14,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(column == 0 ? 16 : 0, 0, 12, 0)
+        };
+
+        Grid.SetColumn(cell, column);
+        grid.Children.Add(cell);
     }
 
     private static string FormatTime(string iso)
@@ -152,9 +229,6 @@ public partial class BackupsPage : UserControl
             MessageBox.Show(ex.Message, "恢复失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
-
-    /// <summary>表格行模型。</summary>
-    public sealed record BackupRow(string File, string ReasonLabel, int Count, string CreatedLabel, string RestoreTag);
 }
 
 

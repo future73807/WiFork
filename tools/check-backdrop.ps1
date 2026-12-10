@@ -1,4 +1,4 @@
-# check-backdrop.ps1 - 读取窗口的 DWM 背景类型，确认亚克力真的生效
+﻿# check-backdrop.ps1 - 读取窗口的 DWM 背景类型，确认亚克力真的生效
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;

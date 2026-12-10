@@ -17,40 +17,30 @@
     <FileVersion>0.4.0.0</FileVersion>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- 符号内嵌，发布目录里不再多出一个 pdb -->
+    <DebugType>embedded</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.0.3" />
   </ItemGroup>
 
-  <!-- 桥与图标在运行时需要真实文件路径，发布时必须复制到输出目录
-       .ico 会被 SDK 当成资源编译，这里用 None + CopyToPublishDirectory 强制按文件复制 -->
+  <!-- 桥脚本与图标全部内嵌进 exe：发布产物只有一个 WiFork.exe。
+       运行时由 ResourceInstaller 解压到 %APPDATA%\WiFork\ 下使用。 -->
   <ItemGroup>
-    <None Include="..\bridge\WiForkBridge.ps1" Link="bridge\WiForkBridge.ps1"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="Assets\app-idle.ico" Link="assets\app.ico"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="Assets\app-active.ico" Link="assets\app-on.ico"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-idle-16.png" Link="assets\tray-idle-16.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-idle-20.png" Link="assets\tray-idle-20.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-idle-24.png" Link="assets\tray-idle-24.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-idle-32.png" Link="assets\tray-idle-32.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-active-16.png" Link="assets\tray-active-16.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-active-20.png" Link="assets\tray-active-20.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-active-24.png" Link="assets\tray-active-24.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\assets\tray-active-32.png" Link="assets\tray-active-32.png"
-          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\bridge\WiForkBridge.ps1"
+                      LogicalName="WiFork.Res.WiForkBridge.ps1" />
+    <EmbeddedResource Include="..\assets\tray-idle-16.png" LogicalName="WiFork.Res.tray-idle-16.png" />
+    <EmbeddedResource Include="..\assets\tray-idle-20.png" LogicalName="WiFork.Res.tray-idle-20.png" />
+    <EmbeddedResource Include="..\assets\tray-idle-24.png" LogicalName="WiFork.Res.tray-idle-24.png" />
+    <EmbeddedResource Include="..\assets\tray-idle-32.png" LogicalName="WiFork.Res.tray-idle-32.png" />
+    <EmbeddedResource Include="..\assets\tray-active-16.png" LogicalName="WiFork.Res.tray-active-16.png" />
+    <EmbeddedResource Include="..\assets\tray-active-20.png" LogicalName="WiFork.Res.tray-active-20.png" />
+    <EmbeddedResource Include="..\assets\tray-active-24.png" LogicalName="WiFork.Res.tray-active-24.png" />
+    <EmbeddedResource Include="..\assets\tray-active-32.png" LogicalName="WiFork.Res.tray-active-32.png" />
+    <EmbeddedResource Include="..\assets\icon.ico" LogicalName="WiFork.Res.app.ico" />
+    <EmbeddedResource Include="..\assets\icon-on.ico" LogicalName="WiFork.Res.app-on.ico" />
   </ItemGroup>
 
 </Project>
-
-
-
