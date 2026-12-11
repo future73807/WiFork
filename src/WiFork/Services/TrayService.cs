@@ -12,7 +12,6 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace WiFork.Services;
-
 /// <summary>托盘图标 + Win32 原生右键菜单（系统绘制，仅自定义图标）。</summary>
 public sealed class TrayService : IDisposable
 {
@@ -30,9 +29,14 @@ public sealed class TrayService : IDisposable
     private const int WM_RBUTTONUP = 0x0205;
 
     private const int TPM_LEFTALIGN = 0x0000;
+    private const int TPM_RIGHTALIGN = 0x0008;
     private const int TPM_BOTTOMALIGN = 0x0020;
     private const int TPM_RIGHTBUTTON = 0x0002;
     private const int TPM_RETURNCMD = 0x0100;
+    private const int TPM_WORKAREA = 0x10000;
+    private const int TPM_NONOTIFY = 0x0080;
+
+    private const int WM_NULL = 0x0000;
 
     private const int MF_SEPARATOR = 0x0800;
     private const int MF_GRAYED = 0x0001;
@@ -157,7 +161,8 @@ public sealed class TrayService : IDisposable
             if (bitmap != IntPtr.Zero)
             {
                 DeleteObject(bitmap);
-                lines.Add($"  菜单图标位图：正常（{IconSize}px 32 位带 alpha）");
+                var source = SystemIconFontAvailable() ? "系统图标字体 Segoe Fluent Icons" : "自绘矢量路径（字体不可用）";
+                lines.Add($"  菜单图标位图：正常（{IconSize}px 32 位带 alpha，来源 {source}）");
             }
             else
             {
@@ -262,9 +267,16 @@ public sealed class TrayService : IDisposable
 
         GetCursorPos(out var point);
 
+        // 托盘图标的标配：弹菜单前先抢前台，否则点菜单外部菜单不会自动关闭。
+        // 抢完补发一条 WM_NULL，让系统完成焦点切换（微软文档推荐的做法）。
+        SetForegroundWindow(hwnd);
+        PostMessage(hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
+
+        // 托盘在屏幕右下角：菜单以光标为右下角向左上展开，并限制在工作区内。
+        // 之前用 TPM_LEFTALIGN，菜单会向右上展开，靠右时直接超出屏幕。
         var command = TrackPopupMenuEx(
             menu,
-            TPM_LEFTALIGN | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
+            TPM_RIGHTALIGN | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_WORKAREA,
             point.X,
             point.Y,
             hwnd,
@@ -351,23 +363,52 @@ public sealed class TrayService : IDisposable
     // ===== 图标生成 =====
 
     /// <summary>
-    /// 把矢量图标渲染成菜单位图。
-    /// 必须是 32 位带 alpha 的 DIB，系统才会按菜单主题（深浅色）正常合成；
-    /// 透明像素的 RGB 也要刷白，否则深色主题下会出现黑边。
+    /// 菜单图标用系统图标字体（Segoe Fluent Icons，Win10 回退 Segoe MDL2 Assets）。
+    /// 之前用自绘矢量路径，线条比系统图标粗、风格不一致，看起来就是"不是原生的"。
+    /// 用系统字体渲染出来才和 Win11 自带菜单的图标一模一样。
     /// </summary>
-    private IntPtr CreateMenuBitmap(string geometryKey)
+    private static readonly FontFamily SystemIconFont =
+        new("Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Symbol");
+
+    /// <summary>资源键 → 系统图标字体的字形码位。</summary>
+    private static string GlyphFor(string iconKey) => iconKey switch
+    {
+        "IconHome" => "\uE80F",      // Home
+        "IconPlay" => "\uE768",      // Play
+        "IconStop" => "\uE769",      // Pause
+        "IconFlash" => "\uE945",     // LightningBolt
+        "IconPower" => "\uE7E8",     // PowerButton
+        _ => "\uE946"                // Info
+    };
+
+    /// <summary>系统图标字体是否可用；不可用时回退到自绘矢量路径。</summary>
+    private static bool SystemIconFontAvailable()
     {
         try
         {
-            var geometry = Application.Current?.TryFindResource(geometryKey) as Geometry;
-            if (geometry is null)
-            {
-                return IntPtr.Zero;
-            }
+            var typeface = new Typeface(SystemIconFont, FontStyles.Normal, FontWeights.Normal,
+                FontStretches.Normal);
+            return typeface.TryGetGlyphTypeface(out _);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
-            var size = Math.Max(IconSize, (int)Math.Round(IconSize * GetDpiForWindowSafe(_source.Handle)));
+    /// <summary>
+    /// 生成菜单项图标位图。
+    /// 优先用系统图标字体，取不到字体时用自绘矢量路径兜底。
+    /// 输出 32 位带 alpha 的 DIB，系统会按菜单主题合成。
+    /// </summary>
+    private IntPtr CreateMenuBitmap(string iconKey)
+    {
+        try
+        {
+            var dpi = GetDpiForWindowSafe(_source.Handle);
+            var size = Math.Max(IconSize, (int)Math.Round(IconSize * dpi));
 
-            // 图标颜色跟随菜单文字色：深色主题下用浅色，浅色主题下用深色
+            // 图标颜色跟随菜单文字色
             var brush = new SolidColorBrush(IsDark()
                 ? Color.FromRgb(0xF2, 0xF2, 0xF2)
                 : Color.FromRgb(0x1B, 0x1B, 0x1B));
@@ -375,10 +416,14 @@ public sealed class TrayService : IDisposable
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
-                var scale = size / 20.0;
-                dc.PushTransform(new ScaleTransform(scale, scale));
-                dc.DrawGeometry(brush, null, geometry);
-                dc.Pop();
+                if (SystemIconFontAvailable())
+                {
+                    DrawGlyphIcon(dc, iconKey, brush, size);
+                }
+                else
+                {
+                    DrawVectorIcon(dc, iconKey, brush, size);
+                }
             }
 
             var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
@@ -391,6 +436,100 @@ public sealed class TrayService : IDisposable
         {
             return IntPtr.Zero;
         }
+    }
+
+    /// <summary>
+    /// 用系统图标字体画字形，按实际墨迹边界居中到目标方框内。
+    /// 字形自带的上下留白不同，直接按文本框居中会看着偏上或偏下。
+    /// </summary>
+    private static void DrawGlyphIcon(DrawingContext dc, string iconKey, Brush brush, int size)
+    {
+        var typeface = new Typeface(SystemIconFont, FontStyles.Normal, FontWeights.Normal,
+            FontStretches.Normal);
+
+        var glyph = GlyphFor(iconKey);
+
+        // 先按目标尺寸渲染，再做墨迹边界裁剪与居中
+        var text = new FormattedText(
+            glyph,
+            System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            typeface,
+            size,
+            brush,
+            96);
+
+        var ink = text.BuildGeometry(new Point(0, 0)).Bounds;
+
+        if (ink.Width <= 0 || ink.Height <= 0)
+        {
+            dc.DrawText(text, new Point(0, 0));
+            return;
+        }
+
+        // 缩放到目标方框的 100%，并居中
+        var scale = size / Math.Max(ink.Width, ink.Height);
+        var offsetX = (size - ink.Width * scale) / 2 - ink.X * scale;
+        var offsetY = (size - ink.Height * scale) / 2 - ink.Y * scale;
+
+        dc.PushTransform(new TranslateTransform(offsetX, offsetY));
+        dc.PushTransform(new ScaleTransform(scale, scale));
+        dc.DrawText(text, new Point(0, 0));
+        dc.Pop();
+        dc.Pop();
+    }
+
+    /// <summary>回退方案：自绘矢量路径（20 网格）。</summary>
+    private static void DrawVectorIcon(DrawingContext dc, string iconKey, Brush brush, int size)
+    {
+        if (Application.Current?.TryFindResource(iconKey) is not Geometry geometry)
+        {
+            return;
+        }
+
+        var scale = size / 20.0;
+        dc.PushTransform(new ScaleTransform(scale, scale));
+        dc.DrawGeometry(brush, null, geometry);
+        dc.Pop();
+    }
+
+    /// <summary>把菜单图标的渲染结果导出成 PNG，供外观核对。</summary>
+    public void ExportMenuIcons(string path)
+    {
+        var keys = new[] { "IconHome", "IconPlay", "IconStop", "IconFlash", "IconPower" };
+        var cell = 32;
+
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            // 浅色底，便于看清深色图标
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, cell * keys.Length, cell));
+
+            var brush = new SolidColorBrush(Color.FromRgb(0x1B, 0x1B, 0x1B));
+
+            for (var i = 0; i < keys.Length; i++)
+            {
+                dc.PushTransform(new TranslateTransform(i * cell + 8, 8));
+                if (SystemIconFontAvailable())
+                {
+                    DrawGlyphIcon(dc, keys[i], brush, 16);
+                }
+                else
+                {
+                    DrawVectorIcon(dc, keys[i], brush, 16);
+                }
+                dc.Pop();
+            }
+        }
+
+        var bitmap = new RenderTargetBitmap(cell * keys.Length, cell, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+        using var stream = System.IO.File.Create(path);
+        encoder.Save(stream);
     }
 
     /// <summary>浅色主题判断：菜单文字色偏亮说明是深色主题。</summary>
@@ -606,6 +745,12 @@ public sealed class TrayService : IDisposable
 
     [DllImport("user32.dll")]
     private static extern bool GetCursorPos(out POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern IntPtr CreateIconIndirect(ref ICONINFO info);

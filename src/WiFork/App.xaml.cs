@@ -282,6 +282,18 @@ public partial class App : Application
         lines.Add("--- 原生菜单构造自检 ---");
         lines.AddRange(tray.CheckNativeMenu(false));
 
+        // 菜单图标导出成 PNG：托盘菜单由系统绘制、截不到图，
+        // 这里至少把图标画出来，便于核对外观是否与系统图标一致。
+        try
+        {
+            tray.ExportMenuIcons(Path.Combine(dir, "tray-icons.png"));
+            lines.Add("图标预览：tray-icons.png");
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"图标预览导出失败：{ex.GetType().Name}");
+        }
+
         // 全链路自检：把右键弹出时会走到的 P/Invoke 全跑一遍，
         // 避免再出现「DLL 声明写错，一点就 EntryPointNotFoundException」这种问题
         lines.Add(string.Empty);
