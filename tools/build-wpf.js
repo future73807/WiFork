@@ -130,6 +130,7 @@ function checkShotReports() {
     const cases = [
         { file: 'layout.txt', forbid: ['贴边=否', '不通过', '缺失'], require: ['窗口图标：已设置'] },
         { file: 'dialog-fields.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
+        { file: 'dialog-geometry.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'window-chrome.txt', forbid: ['不通过'], require: ['整体判定：通过'] }
     ];
 

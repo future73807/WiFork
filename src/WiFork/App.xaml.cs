@@ -216,6 +216,7 @@ public partial class App : Application
 
             // 输入框首行可点性：占位层若拦了鼠标，第一行就输不进去
             File.WriteAllLines(Path.Combine(dir, "dialog-fields.txt"), dialog.ProbeFields());
+            File.WriteAllLines(Path.Combine(dir, "dialog-geometry.txt"), dialog.ProbeGeometry());
             dialog.UpdateLayout();
 
             var width = (int)Math.Ceiling(dialog.ActualWidth);
@@ -241,6 +242,12 @@ public partial class App : Application
                 dialog.UpdateLayout();
                 SaveWindow(dialog, width, height, Path.Combine(dir, name));
             }
+
+            // 输入态：把提示文字原样写进去，出图和占位态比对墨迹位置
+            dialog.FillWithPlaceholders();
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            dialog.UpdateLayout();
+            SaveWindow(dialog, width, height, Path.Combine(dir, "rule-dialog-typed.png"));
 
             dialog.Close();
         }

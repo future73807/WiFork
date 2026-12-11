@@ -357,13 +357,15 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{StaticResource RadiusControl}">
                         <Grid>
-                            <!-- 内容层：一定在占位层下面，且铺满内容区 -->
+                            <!-- 内容层：一定在占位层下面，且铺满内容区。
+                                 这里不能再给 Margin=Padding：TextBox 自己会按 Padding 再缩进一次，
+                                 写两遍的话文字会比占位文字右移、下移各一个内边距（实测 11px / 8px）。 -->
                             <ScrollViewer x:Name="PART_ContentHost"
-                                          Margin="{TemplateBinding Padding}"
                                           VerticalAlignment="Center"
                                           VerticalScrollBarVisibility="Hidden"
                                           HorizontalScrollBarVisibility="Hidden" />
                             <!-- 占位层：不接收鼠标（否则第一行点击会被吃掉）。
+                                 Margin 取 Padding，和上面内容层的内缩量一致；
                                  LineHeight 置 NaN：用字体自然行高，与 TextBox 内部行高一致；
                                  否则全局 22px 行高会让多行提示的行距与实际输入文字错位。 -->
                             <TextBlock x:Name="Ph"
@@ -423,8 +425,9 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{StaticResource RadiusControl}">
                         <Grid>
+                            <!-- 内容层同样不给 Margin=Padding：TextBox 自己会缩进一次，
+                                 重复给会让第一行文字比占位文字下移一个内边距。 -->
                             <ScrollViewer x:Name="PART_ContentHost"
-                                          Margin="{TemplateBinding Padding}"
                                           VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled" />
                             <TextBlock x:Name="Ph"
@@ -705,3 +708,4 @@
     </Style>
 
 </ResourceDictionary>
+

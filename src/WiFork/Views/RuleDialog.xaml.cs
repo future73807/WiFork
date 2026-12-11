@@ -180,6 +180,105 @@ public partial class RuleDialog : UiFluentWindow
         return false;
     }
 
+    /// <summary>
+    /// 把提示文字原样写进输入框，用于像素级比对：
+    /// 同一串字、同一字号，占位态与输入态的墨迹位置必须完全重合。
+    /// </summary>
+    public void FillWithPlaceholders()
+    {
+        NameBox.Text = NameBox.Placeholder;
+        TargetsBox.Text = TargetsBox.Placeholder;
+        NoteBox.Text = NoteBox.Placeholder;
+    }
+
+    /// <summary>
+    /// 占位文字与真实文字的位置测量。
+    /// 直接比几何：占位层 Ph 的矩形 vs 输入框内第一个字符的矩形。
+    /// 两者左边缘与垂直中心必须重合，否则聚焦时提示消失、光标跳位，看着就是错位。
+    /// </summary>
+    public IReadOnlyList<string> ProbeGeometry()
+    {
+        UpdateLayout();
+
+        var lines = new List<string>
+        {
+            "占位文字与真实文字的对齐测量（差值单位：像素）",
+            string.Empty,
+            "字段                  左差    上差    高差    判定"
+        };
+
+        var fields = new (string Name, Controls.PlaceholderTextBox Box)[]
+        {
+            ("规则名称 NameBox", NameBox),
+            ("目标地址 TargetsBox", TargetsBox),
+            ("路由度量 MetricBox", MetricBox),
+            ("备注 NoteBox", NoteBox)
+        };
+
+        var allOk = true;
+
+        foreach (var (name, box) in fields)
+        {
+            if (!box.IsVisible || box.ActualWidth <= 0)
+            {
+                lines.Add($"  {name}：未显示，跳过");
+                continue;
+            }
+
+            var ph = box.Template.FindName("Ph", box) as TextBlock;
+            if (ph is null || !ph.IsVisible)
+            {
+                lines.Add($"  {name}：占位层不可见，跳过");
+                continue;
+            }
+
+            // 占位层矩形（相对输入框左上角）
+            var phRect = ph.TransformToAncestor(box)
+                .TransformBounds(new Rect(0, 0, ph.ActualWidth, ph.ActualHeight));
+
+            // 真实文字矩形：第 0 个字符的插入位置，就是光标的左上角
+            var textRect = box.GetRectFromCharacterIndex(0, false);
+            if (textRect.IsEmpty)
+            {
+                lines.Add($"  {name}：取不到字符矩形，跳过");
+                continue;
+            }
+
+            var leftDiff = phRect.Left - textRect.Left;
+            var topDiff = phRect.Top - textRect.Top;
+            var heightDiff = phRect.Height - textRect.Height;
+
+            // 内容宿主的位置：判断是内边距写了两遍，还是文字自己又缩了一截
+            var host = box.Template.FindName("PART_ContentHost", box) as System.Windows.FrameworkElement;
+            var hostInfo = "未找到";
+            if (host is not null)
+            {
+                var hostRect = host.TransformToAncestor(box)
+                    .TransformBounds(new Rect(0, 0, host.ActualWidth, host.ActualHeight));
+                hostInfo = $"左={hostRect.Left:F1} 上={hostRect.Top:F1} 宽={hostRect.Width:F1} 高={hostRect.Height:F1}";
+            }
+
+            var ok = Math.Abs(leftDiff) <= 0.5 && Math.Abs(topDiff) <= 0.5;
+            allOk &= ok;
+
+            lines.Add($"  {name,-20} {leftDiff,7:F1} {topDiff,7:F1} {heightDiff,7:F1}    {(ok ? "通过" : "不通过")}");
+            lines.Add($"      占位层 左={phRect.Left:F1} 上={phRect.Top:F1} 高={phRect.Height:F1}（字号 {ph.FontSize:F0}，行高 {ph.LineHeight:F0}）");
+            lines.Add($"      文字层 左={textRect.Left:F1} 上={textRect.Top:F1} 高={textRect.Height:F1}（字号 {box.FontSize:F0}）");
+            lines.Add($"      内容宿主 {hostInfo}；Padding={box.Padding}");
+
+            var boxRect = box.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, box.ActualWidth, box.ActualHeight));
+            lines.Add($"      整框 左={boxRect.Left:F1} 上={boxRect.Top:F1} 右={boxRect.Right:F1} 下={boxRect.Bottom:F1}");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：左差 / 上差 是占位层减文字层，绝对值超过 0.5 就是肉眼可见的错位。");
+
+        return lines;
+    }
+
     /// <summary>标题栏拖动：拖动标题栏可移动弹窗，点在其他控件上不触发。</summary>
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
     {
