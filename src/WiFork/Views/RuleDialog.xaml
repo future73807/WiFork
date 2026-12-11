@@ -14,19 +14,23 @@
                  WindowStartupLocation="CenterOwner"
                  ResizeMode="CanResize"
                  ExtendsContentIntoTitleBar="True"
-                 WindowBackdropType="None"
-                 Background="{StaticResource LayerBrush}">
+                 WindowBackdropType="Acrylic"
+                 Background="Transparent">
 
-    <Grid Background="{StaticResource LayerBrush}">
+    <!-- 分层与主窗口一致：标题栏 TitleBarBrush（透出 45%），
+         正文与底栏 ContentBrush（透出 11%），中间不画分隔线，
+         靠透明度差自然分层——画线会被看成一条缝。 -->
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 标题栏：48 高，与主窗口同尺寸；只有标题与关闭按钮，拖动自己处理 -->
-        <Border Grid.Row="0" Height="48" Background="{StaticResource LayerBrush}"
-                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1"
+        <!-- 标题栏：48 高，与主窗口同尺寸；半透明底让亚克力透出来，
+             只有标题与关闭按钮，拖动自己处理 -->
+        <Border x:Name="DialogTitleBar" Grid.Row="0" Height="48"
+                Background="{StaticResource TitleBarBrush}"
                 MouseLeftButtonDown="OnTitleBarMouseDown">
             <Grid>
                 <TextBlock x:Name="DialogTitle" Text="新增规则" FontSize="14" FontWeight="SemiBold"
@@ -44,6 +48,11 @@
                 </Button>
             </Grid>
         </Border>
+
+        <!-- 正文与底栏共用一个半透明底：放在这两行下方，
+             声明在 ScrollViewer 之前才会处于下层 -->
+        <Border x:Name="DialogBody" Grid.Row="1" Grid.RowSpan="2"
+                Background="{StaticResource ContentBrush}" />
 
         <!-- 表单区：左右 24，顶部 16，底部 8；两列等宽，中间 20 -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -135,8 +144,8 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- 底部按钮栏：底色与正文一致，只用一条上边框分隔，
-             避免整条灰底与上面的卡片颜色不一致 -->
+        <!-- 底部按钮栏：沿用 ContentBrush 的透明底，只用一条上边框分隔，
+             避免出现第二条颜色不同的横带 -->
         <Border Grid.Row="2" Background="Transparent"
                 BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0"
                 Padding="24,12">

@@ -133,6 +133,7 @@ function checkShotReports() {
         { file: 'dialog-fields.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'dialog-geometry.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'dialog-scroll.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
+        { file: 'dialog-backdrop.txt', forbid: ['不通过'], require: ['整体判定：通过', 'DWM 实际背景类型：3'] },
         { file: 'rules-gaps.txt', forbid: ['不通过', '间距 0'], require: ['整体判定：通过'] },
         { file: 'rules-row.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'home-metrics.txt', forbid: ['不通过'], require: ['整体判定：通过'] },

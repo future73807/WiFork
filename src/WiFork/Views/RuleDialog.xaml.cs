@@ -194,6 +194,80 @@ public partial class RuleDialog : UiFluentWindow
     /// <summary>多行框当前高度，用于确认长文本没有把它撑大。</summary>
     public double TargetsBoxHeight => TargetsBox.ActualHeight;
 
+    /// <summary>
+    /// 高斯模糊（亚克力）检查。
+    /// 只看 XAML 属性不够：窗口没拿到真实句柄、或被不透明底盖住时，模糊都看不到。
+    /// 这里直接问 DWM 这个窗口的背景类型，再核对两层底色的透明度比例。
+    /// </summary>
+    public IReadOnlyList<string> ReportBackdrop()
+    {
+        UpdateLayout();
+
+        static double OpacityOf(Brush? brush) => brush is SolidColorBrush solid ? solid.Opacity : -1;
+
+        var titleBar = OpacityOf(DialogTitleBar.Background);
+        var content = OpacityOf(DialogBody.Background);
+
+        var titleSee = 1 - titleBar;
+        var contentSee = 1 - content;
+        var ratio = contentSee > 0 ? titleSee / contentSee : 0;
+
+        // DWMWA_SYSTEMBACKDROP_TYPE = 38；3 = DWMSBT_TRANSIENTWINDOW（亚克力）
+        var backdrop = ReadDwmBackdrop();
+
+        var lines = new List<string>
+        {
+            "新增规则窗口背景检查（应与主窗口同款亚克力）",
+            string.Empty,
+            $"WindowBackdropType 属性：{WindowBackdropType}",
+            $"DWM 实际背景类型：{backdrop}（要求 3 = 亚克力）",
+            string.Empty,
+            $"标题栏  TitleBarBrush 不透明度 {titleBar:F2}  透出 {titleSee:P1}",
+            $"正文    ContentBrush  不透明度 {content:F2}  透出 {contentSee:P1}",
+            $"标题栏透出 / 正文透出 = {ratio:F2} : 1（主窗口为 4 : 1）",
+            string.Empty
+        };
+
+        var backdropOk = backdrop == 3;
+        var layerOk = Math.Abs(ratio - 4) <= 0.6;
+
+        lines.Add($"DWM 背景判定：{(backdropOk ? "通过" : "不通过")}");
+        lines.Add($"分层比例判定：{(layerOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(backdropOk && layerOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：截图只渲染控件自身，不含 DWM 模糊层，所以图片里看不到模糊；");
+        lines.Add("      模糊由系统背景类型保证，这里有 DWM 返回值作准。");
+
+        return lines;
+    }
+
+    /// <summary>读 DWM 的窗口背景类型；读不到返回 -1。</summary>
+    private int ReadDwmBackdrop()
+    {
+        const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+
+        try
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return -1;
+            }
+
+            var value = 0;
+            var hr = DwmGetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, out value, sizeof(int));
+            return hr == 0 ? value : -1;
+        }
+        catch (Exception)
+        {
+            return -1;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
     /// <summary>往多行框里塞远超可视高度的内容。</summary>
     public void FillTargetsWithManyLines(int count)
     {

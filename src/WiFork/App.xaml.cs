@@ -255,6 +255,7 @@ public partial class App : Application
             // 输入框首行可点性：占位层若拦了鼠标，第一行就输不进去
             File.WriteAllLines(Path.Combine(dir, "dialog-fields.txt"), dialog.ProbeFields());
             File.WriteAllLines(Path.Combine(dir, "dialog-geometry.txt"), dialog.ProbeGeometry());
+            File.WriteAllLines(Path.Combine(dir, "dialog-backdrop.txt"), dialog.ReportBackdrop());
             dialog.UpdateLayout();
 
             var width = (int)Math.Ceiling(dialog.ActualWidth);
