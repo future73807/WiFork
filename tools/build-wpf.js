@@ -100,12 +100,13 @@ function pixeldiff() {
     const shotDir = path.join(ROOT, 'logs', 'shots');
     const diffDir = path.join(ROOT, 'logs', 'diff');
 
-    // 屏蔽区只包含两类必然不同的东西：
+    // 屏蔽区只包含三类必然不同的东西：
     //   1. 动态数据：备份列表、运行日志——内容每次都不一样
-    //   2. 右侧滚动条带：滑块长度与位置取决于内容高度
+    //   2. 运行状态：分流是否开启、生效路由表、用户自己的规则列表
+    //   3. 右侧滚动条带：滑块长度与位置取决于内容高度
     const masks = [
-        '--mask=home:1140,60,40,700',
-        '--mask=rules:1140,60,40,700',
+        '--mask=home:100,0,200,48;240,140,920,200;240,355,920,110;1140,60,40,700',
+        '--mask=rules:240,185,930,85;1140,60,40,700',
         '--mask=backups:235,196,905,564;1140,60,40,700',
         '--mask=about:230,540,905,215;1140,60,40,700'
     ];
@@ -133,6 +134,7 @@ function checkShotReports() {
         { file: 'dialog-geometry.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'dialog-scroll.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'rules-gaps.txt', forbid: ['不通过', '间距 0'], require: ['整体判定：通过'] },
+        { file: 'rules-row.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'window-chrome.txt', forbid: ['不通过'], require: ['整体判定：通过'] }
     ];
 

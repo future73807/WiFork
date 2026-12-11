@@ -118,51 +118,60 @@ public static class Program
             var originalRules = new List<RuleConfig>(config.Rules);
             var originalState = store.LoadState();
 
-            try
+            if (originalState.Active)
             {
-                config.Rules = new List<RuleConfig>
+                // 用户此刻正开着分流：这是正在使用的真实路由，
+                // 不能为了跑测试把它关掉，本次跳过写路由的验证。
+                Check("分流端到端", true, "跳过：分流处于开启状态，不改动正在使用的路由");
+            }
+            else
+            {
+                try
                 {
-                    new()
+                    config.Rules = new List<RuleConfig>
                     {
-                        Id = "verify-rule",
-                        Name = "验证规则",
-                        Enabled = true,
-                        Type = "ip",
-                        Targets = new List<string> { "203.0.113.99" },
-                        AdapterIndex = target.Index,
-                        AdapterName = target.Name,
-                        NextHop = target.Gateways.FirstOrDefault() ?? string.Empty,
-                        Metric = 1
-                    }
-                };
-                store.SaveConfig(config);
+                        new()
+                        {
+                            Id = "verify-rule",
+                            Name = "验证规则",
+                            Enabled = true,
+                            Type = "ip",
+                            Targets = new List<string> { "203.0.113.99" },
+                            AdapterIndex = target.Index,
+                            AdapterName = target.Name,
+                            NextHop = target.Gateways.FirstOrDefault() ?? string.Empty,
+                            Metric = 1
+                        }
+                    };
+                    store.SaveConfig(config);
 
-                var start = await split.StartAsync();
-                Check("开启分流成功", start.Added.Count + start.Skipped.Count > 0,
-                    $"新增 {start.Added.Count}，跳过 {start.Skipped.Count}，失败 {start.Failed.Count}");
+                    var start = await split.StartAsync();
+                    Check("开启分流成功", start.Added.Count + start.Skipped.Count > 0,
+                        $"新增 {start.Added.Count}，跳过 {start.Skipped.Count}，失败 {start.Failed.Count}");
 
-                var routes = await bridge.InvokeRawAsync("list-routes");
-                var present = routes is JsonArray arr && arr.Any(item =>
-                    item?["destinationPrefix"]?.GetValue<string>()?.StartsWith("203.0.113.99") == true);
-                Check("路由已写入系统", present, "203.0.113.99/32");
+                    var routes = await bridge.InvokeRawAsync("list-routes");
+                    var present = routes is JsonArray arr && arr.Any(item =>
+                        item?["destinationPrefix"]?.GetValue<string>()?.StartsWith("203.0.113.99") == true);
+                    Check("路由已写入系统", present, "203.0.113.99/32");
 
-                var stop = await split.StopAsync();
-                Check("关闭分流成功", stop.Removed.Count > 0, $"删除 {stop.Removed.Count}");
+                    var stop = await split.StopAsync();
+                    Check("关闭分流成功", stop.Removed.Count > 0, $"删除 {stop.Removed.Count}");
 
-                var after = await bridge.InvokeRawAsync("list-routes");
-                var residue = after is JsonArray arr2 && arr2.Any(item =>
-                    item?["destinationPrefix"]?.GetValue<string>()?.StartsWith("203.0.113.99") == true);
-                Check("关闭后零残留", !residue, residue ? "仍有残留" : "干净");
-            }
-            catch (Exception ex)
-            {
-                Check("分流端到端", false, ex.Message);
-            }
-            finally
-            {
-                config.Rules = originalRules;
-                store.SaveConfig(config);
-                store.SaveState(originalState);
+                    var after = await bridge.InvokeRawAsync("list-routes");
+                    var residue = after is JsonArray arr2 && arr2.Any(item =>
+                        item?["destinationPrefix"]?.GetValue<string>()?.StartsWith("203.0.113.99") == true);
+                    Check("关闭后零残留", !residue, residue ? "仍有残留" : "干净");
+                }
+                catch (Exception ex)
+                {
+                    Check("分流端到端", false, ex.Message);
+                }
+                finally
+                {
+                    config.Rules = originalRules;
+                    store.SaveConfig(config);
+                    store.SaveState(originalState);
+                }
             }
         }
         else

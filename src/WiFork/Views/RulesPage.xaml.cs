@@ -72,6 +72,141 @@ public partial class RulesPage : UserControl
     }
 
     /// <summary>
+    /// 规则行左栏排版检查：名称与目标必须在同一行，备注在下面，三者整体垂直居中。
+    /// </summary>
+    public IReadOnlyList<string> ReportRuleRowLayout()
+    {
+        UpdateLayout();
+
+        var lines = new List<string>
+        {
+            "规则行左栏排版检查（名称+目标同一行，备注在下，整体垂直居中）",
+            string.Empty
+        };
+
+        var rows = new List<FrameworkElement>();
+        foreach (var item in RulesList.Items)
+        {
+            if (item is FrameworkElement element && element.IsVisible)
+            {
+                rows.Add(element);
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            lines.Add("  当前没有规则行，跳过");
+            lines.Add(string.Empty);
+            lines.Add("整体判定：通过");
+            return lines;
+        }
+
+        var allOk = true;
+
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = rows[index];
+            var rowRect = row.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, row.ActualWidth, row.ActualHeight));
+
+            var name = FindByName<TextBlock>(row, "RuleName");
+            var note = FindByName<TextBlock>(row, "RuleNote");
+            var headLine = FindByName<WrapPanel>(row, "RuleHeadLine");
+
+            if (name is null || headLine is null)
+            {
+                lines.Add($"  第 {index + 1} 行：找不到名称或首行容器，跳过");
+                continue;
+            }
+
+            var nameRect = name.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, name.ActualWidth, name.ActualHeight));
+            var headRect = headLine.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, headLine.ActualWidth, headLine.ActualHeight));
+
+            // 第一个标签（目标）必须和名称在同一行：垂直中心对齐
+            var tag = headLine.Children.OfType<Border>().FirstOrDefault();
+            var sameLine = true;
+            var tagInfo = "无目标标签";
+
+            if (tag is not null)
+            {
+                var tagRect = tag.TransformToAncestor(this)
+                    .TransformBounds(new Rect(0, 0, tag.ActualWidth, tag.ActualHeight));
+
+                var centerDiff = Math.Abs((nameRect.Top + nameRect.Height / 2) - (tagRect.Top + tagRect.Height / 2));
+                sameLine = centerDiff <= 1;
+
+                tagInfo = $"目标左={tagRect.Left:F0} 中心={tagRect.Top + tagRect.Height / 2:F1}"
+                          + $"  与名称中心差={centerDiff:F1}";
+            }
+
+            lines.Add($"  第 {index + 1} 行「{name.Text}」");
+            lines.Add($"      名称 左={nameRect.Left:F0} 上={nameRect.Top:F0} 中心={(nameRect.Top + nameRect.Height / 2):F1}");
+            lines.Add($"      {tagInfo}  判定={(sameLine ? "同一行" : "不在同一行")}");
+
+            var noteOk = true;
+            if (note is not null)
+            {
+                var noteRect = note.TransformToAncestor(this)
+                    .TransformBounds(new Rect(0, 0, note.ActualWidth, note.ActualHeight));
+
+                // 备注必须在首行下面：顶边不低于首行底边
+                noteOk = noteRect.Top >= headRect.Bottom - 0.5;
+                lines.Add($"      备注 上={noteRect.Top:F1}  首行底={headRect.Bottom:F1}  判定={(noteOk ? "在下一行" : "压到首行了")}");
+            }
+            else
+            {
+                lines.Add("      备注：本行没有备注，跳过");
+            }
+
+            // 左栏整体垂直居中：首行顶到底边的中点，与卡片内区中点相差不超过 2px
+            var contentTop = headRect.Top;
+            var contentBottom = note is not null
+                ? note.TransformToAncestor(this)
+                    .TransformBounds(new Rect(0, 0, note.ActualWidth, note.ActualHeight)).Bottom
+                : headRect.Bottom;
+
+            var contentCenter = (contentTop + contentBottom) / 2;
+            var cardCenter = (rowRect.Top + rowRect.Bottom) / 2;
+            var centerDiff2 = Math.Abs(contentCenter - cardCenter);
+            var centerOk = centerDiff2 <= 2;
+
+            lines.Add($"      左栏中心={contentCenter:F1}  卡片中心={cardCenter:F1}  差={centerDiff2:F1}  判定={(centerOk ? "居中" : "未居中")}");
+
+            allOk &= sameLine && noteOk && centerOk;
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：名称与目标中心差 ≤1px 才算同一行；左栏中心与卡片中心差 ≤2px 才算垂直居中。");
+
+        return lines;
+    }
+
+    /// <summary>在子树里按名字找控件。</summary>
+    private static T? FindByName<T>(DependencyObject root, string name) where T : FrameworkElement
+    {
+        if (root is T match && match.Name == name)
+        {
+            return match;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var found = FindByName<T>(VisualTreeHelper.GetChild(root, i), name);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// 网卡卡片列间距检查：同一行相邻卡片之间必须留出间隙，
     /// 不能贴在一起（贴在一起看着就是一大块，分不清是几张卡）。
     /// </summary>
@@ -297,29 +432,35 @@ public partial class RulesPage : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 150, MaxWidth = 190 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        // 左：名称 + 目标 chips + 备注
-        var left = new StackPanel();
+        // 左：名称 + 目标 chips 排在同一行，备注另起一行，整体垂直居中
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
 
-        left.Children.Add(new TextBlock
+        // 名称与目标同一行：目标多时在行内自动换行，不会把名称挤没
+        var headLine = new WrapPanel { Name = "RuleHeadLine" };
+        headLine.Children.Add(new TextBlock
         {
+            Name = "RuleName",
             Text = rule.Name,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
-            TextTrimming = TextTrimming.CharacterEllipsis
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center
         });
 
-        var chips = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         foreach (var target in rule.Targets)
         {
-            chips.Children.Add(MakeTag(target, rule.Type == "domain" ? "default" : "accent"));
+            headLine.Children.Add(MakeTag(target, rule.Type == "domain" ? "default" : "accent"));
         }
-        left.Children.Add(chips);
+
+        left.Children.Add(headLine);
 
         if (!string.IsNullOrWhiteSpace(rule.Note))
         {
             left.Children.Add(new TextBlock
             {
+                Name = "RuleNote",
                 Text = rule.Note,
                 FontSize = 12,
                 Foreground = (Brush)FindResource("TextTertiaryBrush"),

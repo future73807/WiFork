@@ -511,6 +511,12 @@ public partial class MainWindow : UiFluentWindow
             return;
         }
 
+        // 自动化模式只渲染界面，不去动系统路由
+        if (App.IsAutomationMode)
+        {
+            return;
+        }
+
         try
         {
             await _services.Split.CleanupAsync();

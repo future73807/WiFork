@@ -23,6 +23,12 @@ public partial class App : Application
     /// <summary>真正退出（而非最小化到托盘）时置位，供窗口关闭逻辑判断。</summary>
     public static bool IsQuitting { get; set; }
 
+    /// <summary>
+    /// 截图 / 自检模式（--shot、--probe-buttons、--self-test-caption）。
+    /// 这类模式只是渲染界面，不能碰系统路由，也不能在退出时去删路由。
+    /// </summary>
+    public static bool IsAutomationMode { get; private set; }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -34,6 +40,11 @@ public partial class App : Application
         };
 
         Services = AppServices.Create();
+
+        // 自动化模式先认出来：后面窗口关闭与退出清理都要据此跳过真实路由操作
+        IsAutomationMode = !string.IsNullOrEmpty(ReadArg("--shot"))
+                           || !string.IsNullOrEmpty(ReadArg("--probe-buttons"))
+                           || !string.IsNullOrEmpty(ReadArg("--self-test-caption"));
 
         // 单实例：第二次启动直接唤起已有窗口
         _singleInstanceMutex = new Mutex(initiallyOwned: true, "WiFork.SingleInstance", out var createdNew);
@@ -155,6 +166,9 @@ public partial class App : Application
                 File.WriteAllLines(
                     Path.Combine(dir, "rules-gaps.txt"),
                     MainWindowRef.RulesView.ReportCardGaps());
+                File.WriteAllLines(
+                    Path.Combine(dir, "rules-row.txt"),
+                    MainWindowRef.RulesView.ReportRuleRowLayout());
                 MainWindowRef.RenderToPng(Path.Combine(dir, "rules-expanded.png"));
             }
         }
@@ -592,14 +606,23 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        try
+        // 自动化模式不动系统路由：截图机可能不是管理员，删除必然卡在桥调用上
+        if (!IsAutomationMode)
         {
-            // window-all-closed 不等同于退出，这里兜底清理一次
-            Services.Split.CleanupAsync().GetAwaiter().GetResult();
-        }
-        catch (Exception ex)
-        {
-            TryLog($"退出清理失败：{ex.Message}");
+            try
+            {
+                // 删路由要起一次 PowerShell。这里同步等，必须有超时：
+                // 无超时的话桥进程一卡，整个进程就退不掉。
+                var cleanup = Services.Split.CleanupAsync();
+                if (!cleanup.Wait(TimeSpan.FromSeconds(8)))
+                {
+                    TryLog("退出清理超时，跳过");
+                }
+            }
+            catch (Exception ex)
+            {
+                TryLog($"退出清理失败：{ex.Message}");
+            }
         }
 
         // Mutex 只能在获取它的线程上释放，这里线程可能不同，直接释放句柄即可
