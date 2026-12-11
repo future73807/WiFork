@@ -188,7 +188,7 @@ public partial class AboutPage : UserControl
             var processPath = Environment.ProcessPath;
             if (string.IsNullOrEmpty(processPath))
             {
-                MessageBox.Show("无法定位程序路径。", "重新授权失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageDialog.Show("重新授权失败", "无法定位程序路径。", MessageKind.Error);
                 return;
             }
 
@@ -204,7 +204,7 @@ public partial class AboutPage : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"重新授权失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show("错误", $"重新授权失败：{ex.Message}", MessageKind.Error);
         }
     }
 }

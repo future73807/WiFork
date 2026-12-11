@@ -195,12 +195,14 @@ public partial class BackupsPage : UserControl
         {
             var backup = await _services.Split.CreateBackupAsync("manual");
             await RefreshAsync();
-            MessageBox.Show($"已创建备份：{backup.File}\n共 {backup.Count} 条路由。", "备份完成",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(
+                "备份完成",
+                $"已创建备份：{backup.File}\n共 {backup.Count} 条路由。",
+                MessageKind.Success);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "备份失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show("备份失败", ex.Message, MessageKind.Error);
         }
         finally
         {
@@ -221,7 +223,7 @@ public partial class BackupsPage : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "无法打开目录", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show("无法打开目录", ex.Message, MessageKind.Error);
         }
     }
 
@@ -233,9 +235,11 @@ public partial class BackupsPage : UserControl
             return;
         }
 
-        var confirmed = MessageBox.Show(
+        var confirmed = MessageDialog.Confirm(
+            "恢复备份",
             $"确定用「{file}」覆盖当前路由表吗？\n\n当前路由表不会先备份，恢复后无法撤销。",
-            "恢复备份", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
+            MessageKind.Warning,
+            okText: "恢复");
 
         if (!confirmed)
         {
@@ -247,11 +251,11 @@ public partial class BackupsPage : UserControl
             await _services.Bridge.InvokeRawAsync("restore-backup", new { file });
             _services.Store.AppendLog($"恢复备份：{file}");
             await RefreshAsync();
-            MessageBox.Show("备份已恢复。", "恢复完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show("恢复完成", "备份已恢复。", MessageKind.Success);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "恢复失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show("恢复失败", ex.Message, MessageKind.Error);
         }
     }
 }

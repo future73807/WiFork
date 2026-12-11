@@ -812,9 +812,11 @@ public partial class RulesPage : UserControl
 
     private async Task DeleteRuleAsync(RuleConfig rule)
     {
-        var confirmed = MessageBox.Show(
+        var confirmed = MessageDialog.Confirm(
+            "删除规则",
             $"确定删除「{rule.Name}」吗？\n\n如果分流正在运行，受影响的流量在下次开启前不会改变。",
-            "删除规则", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK;
+            MessageKind.Warning,
+            okText: "删除");
 
         if (!confirmed)
         {
@@ -894,7 +896,10 @@ public partial class RulesPage : UserControl
 
     private void ShowMessage(string title, string message, MessageBoxImage icon)
     {
-        MessageBox.Show(message, title, MessageBoxButton.OK, icon);
+        MessageDialog.Show(
+            title,
+            message,
+            icon == MessageBoxImage.Error ? MessageKind.Error : MessageKind.Info);
     }
 }
 

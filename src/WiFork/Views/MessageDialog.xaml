@@ -1,0 +1,92 @@
+<!-- MessageDialog.xaml - 自定义提示 / 确认弹窗
+     系统 MessageBox 是 Win32 老样式，与整体 Fluent 风格不搭；
+     这里用和「新增规则」同一套标题栏、按钮、配色。 -->
+
+<ui:FluentWindow x:Class="WiFork.Views.MessageDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:ctl="clr-namespace:WiFork.Controls"
+                 xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+                 Title="提示"
+                 Width="460"
+                 SizeToContent="Height"
+                 FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
+                 FontSize="14"
+                 Foreground="{StaticResource TextPrimaryBrush}"
+                 WindowStartupLocation="CenterOwner"
+                 ResizeMode="NoResize"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="None"
+                 ShowInTaskbar="False"
+                 Background="{StaticResource LayerBrush}"
+                 KeyDown="OnKeyDown">
+
+    <Grid Background="{StaticResource LayerBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题栏：与主窗口同高 48，只有标题与关闭按钮 -->
+        <Border Grid.Row="0" Height="48" Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1"
+                MouseLeftButtonDown="OnTitleBarMouseDown">
+            <Grid>
+                <TextBlock x:Name="DialogTitle" Text="提示" FontSize="14" FontWeight="SemiBold"
+                           Margin="20,0,0,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+
+                <Button x:Name="DialogCloseButton" Style="{StaticResource DialogCloseButtonStyle}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="OnCancel">
+                    <Canvas Width="16" Height="16">
+                        <Path Data="M 4.2,4.2 L 11.8,11.8 M 11.8,4.2 L 4.2,11.8"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.2" />
+                    </Canvas>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- 正文：左侧圆形图标 + 右侧标题与说明 -->
+        <Grid Grid.Row="1" Margin="24,20,24,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="IconBadge" Width="36" Height="36" CornerRadius="18"
+                    VerticalAlignment="Top" Background="{StaticResource AccentSoftBrush}">
+                <ctl:Icon x:Name="BadgeIcon" Data="{StaticResource IconShield}" Size="18"
+                          Foreground="{StaticResource AccentBrush}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                <TextBlock x:Name="MessageHeadline" Text="提示"
+                           FontSize="14" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="MessageBody" Text=""
+                           FontSize="13" LineHeight="21"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 底部按钮栏：与正文同底色，只用一条上边框分隔 -->
+        <Border Grid.Row="2" Background="Transparent"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0"
+                Padding="24,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelButton" Content="取消" Style="{StaticResource BtnSecondary}"
+                        Margin="0,0,8,0" Click="OnCancel" />
+                <Button x:Name="OkButton" Content="确定" Style="{StaticResource BtnPrimary}"
+                        Click="OnOk" IsDefault="True" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

@@ -329,17 +329,91 @@ public partial class HomePage : UserControl
     {
         _services.Store.AppendLog($"{title}：{message.Replace('\n', ' ')}");
 
-        // 轻量提示：用系统消息框，避免额外维护提示条宿主
-        MessageBox.Show(message, title, MessageBoxButton.OK,
-            severity == InfoBarSeverity.Error ? MessageBoxImage.Error
-            : severity == InfoBarSeverity.Warning ? MessageBoxImage.Warning
-            : MessageBoxImage.Information);
+        // 自定义弹窗：系统 MessageBox 是 Win32 老样式，和整体风格不搭
+        MessageDialog.Show(
+            title,
+            message,
+            severity switch
+            {
+                InfoBarSeverity.Error => MessageKind.Error,
+                InfoBarSeverity.Warning => MessageKind.Warning,
+                InfoBarSeverity.Success => MessageKind.Success,
+                _ => MessageKind.Info
+            });
     }
 
     private bool ShowConfirm(string title, string message)
     {
-        return MessageBox.Show(message, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning)
-               == MessageBoxResult.OK;
+        return MessageDialog.Confirm(title, message, MessageKind.Warning, okText: "继续", cancelText: "取消");
+    }
+
+    /// <summary>
+    /// 指标卡片排版检查：左边标签与数字、右边说明，说明在自己的列里换行，
+    /// 不能压在数字上，更不能横着顶出卡片边界。
+    /// </summary>
+    public IReadOnlyList<string> ReportMetricLayout()
+    {
+        UpdateLayout();
+
+        var lines = new List<string>
+        {
+            "指标卡片排版检查（左栏标签+数字 / 右栏说明，说明不得超出卡片）",
+            string.Empty
+        };
+
+        var cards = new (string Name, Border Card, TextBlock Desc, TextBlock Value)[]
+        {
+            ("生效路由", MetricRoutesCard, MetricRoutesDesc, MetricRoutes),
+            ("启用规则", MetricRulesCard, MetricRulesDesc, MetricRules),
+            ("目标网卡", MetricAdapterCard, MetricAdapterDesc, MetricAdapter)
+        };
+
+        var allOk = true;
+
+        foreach (var (name, card, desc, value) in cards)
+        {
+            if (!card.IsVisible || card.ActualWidth <= 0)
+            {
+                lines.Add($"  {name}：未显示，跳过");
+                continue;
+            }
+
+            var cardRect = card.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, card.ActualWidth, card.ActualHeight));
+            var descRect = desc.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, desc.ActualWidth, desc.ActualHeight));
+            var valueRect = value.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, value.ActualWidth, value.ActualHeight));
+
+            // 说明必须整块落在卡片内（右边不出界，上下也不出界）
+            var insideOk = descRect.Right <= cardRect.Right - 8 + 0.5
+                           && descRect.Top >= cardRect.Top - 0.5
+                           && descRect.Bottom <= cardRect.Bottom + 0.5;
+
+            // 左右结构：说明的左缘必须在数字右缘之后，不能压在数字上
+            var rightColumnOk = descRect.Left >= valueRect.Right - 0.5;
+
+            // 垂直居中：说明中心与卡片中心相差不超过 2px
+            var descCenter = (descRect.Top + descRect.Bottom) / 2;
+            var cardCenter = (cardRect.Top + cardRect.Bottom) / 2;
+            var centeredOk = Math.Abs(descCenter - cardCenter) <= 2;
+
+            allOk &= insideOk && rightColumnOk && centeredOk;
+
+            lines.Add($"  {name}");
+            lines.Add($"      卡片 左={cardRect.Left:F0} 右={cardRect.Right:F0} 中心={cardCenter:F1}");
+            lines.Add($"      数字 右缘={valueRect.Right:F0}");
+            lines.Add($"      说明 左={descRect.Left:F0} 右={descRect.Right:F0} 中心={descCenter:F1}");
+            lines.Add($"      不出卡片={(insideOk ? "是" : "否")}  在右栏={(rightColumnOk ? "是" : "否")}  垂直居中={(centeredOk ? "是" : "否")}"
+                      + $"  判定={((insideOk && rightColumnOk && centeredOk) ? "通过" : "不通过")}");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：说明文字超出卡片右缘就是「横着顶到隔壁卡片」，根因是没有换行。");
+
+        return lines;
     }
 
     /// <summary>明细路由表的行模型。</summary>

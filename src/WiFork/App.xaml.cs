@@ -171,7 +171,18 @@ public partial class App : Application
                     MainWindowRef.RulesView.ReportRuleRowLayout());
                 MainWindowRef.RenderToPng(Path.Combine(dir, "rules-expanded.png"));
             }
+
+            // 首页要核对三个指标卡片的左右结构
+            if (page == "home")
+            {
+                File.WriteAllLines(
+                    Path.Combine(dir, "home-metrics.txt"),
+                    MainWindowRef.HomeView.ReportMetricLayout());
+            }
         }
+
+        // 自定义提示 / 确认弹窗也各截一张
+        await RenderMessageDialogsAsync(dir);
 
         // 托盘菜单是 Win32 原生菜单，由系统绘制，无法离线渲染成 PNG；
         // 这里改成把菜单项文案写进文本文件，便于核对条目与顺序。
@@ -293,6 +304,44 @@ public partial class App : Application
         catch (Exception ex)
         {
             TryLog($"弹窗截图失败：{ex.GetType().Name} {ex.Message} @ {ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}");
+        }
+    }
+
+    /// <summary>渲染自定义提示 / 确认弹窗，用于核对样式。</summary>
+    private async Task RenderMessageDialogsAsync(string dir)
+    {
+        var cases = new (string File, string Title, string Message, MessageKind Kind, string Ok, string? Cancel)[]
+        {
+            ("message-info.png", "分流已开启", "写入 1 条路由", MessageKind.Success, "确定", null),
+            ("message-confirm.png", "删除规则",
+                "确定删除「测试」吗？\n\n如果分流正在运行，受影响的流量在下次开启前不会改变。",
+                MessageKind.Warning, "删除", "取消"),
+            ("message-error.png", "操作失败", "无法连接桥进程：拒绝访问。", MessageKind.Error, "确定", null)
+        };
+
+        foreach (var (file, title, message, kind, ok, cancel) in cases)
+        {
+            try
+            {
+                var dialog = MessageDialog.CreateForPreview(title, message, kind, ok, cancel);
+                dialog.Show();
+
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                dialog.UpdateLayout();
+
+                var width = (int)Math.Ceiling(dialog.ActualWidth);
+                var height = (int)Math.Ceiling(dialog.ActualHeight);
+                if (width > 0 && height > 0)
+                {
+                    SaveWindow(dialog, width, height, Path.Combine(dir, file));
+                }
+
+                dialog.Close();
+            }
+            catch (Exception ex)
+            {
+                TryLog($"弹窗截图失败：{file} {ex.GetType().Name} {ex.Message}");
+            }
         }
     }
 

@@ -135,6 +135,7 @@ function checkShotReports() {
         { file: 'dialog-scroll.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'rules-gaps.txt', forbid: ['不通过', '间距 0'], require: ['整体判定：通过'] },
         { file: 'rules-row.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
+        { file: 'home-metrics.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'window-chrome.txt', forbid: ['不通过'], require: ['整体判定：通过'] }
     ];
 
