@@ -144,6 +144,19 @@ public partial class App : Application
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 
             MainWindowRef.RenderToPng(Path.Combine(dir, $"{page}.png"));
+
+            // 规则页要额外核对网卡卡片的列间距，虚拟网卡默认折叠，这里展开测一次
+            if (page == "rules")
+            {
+                MainWindowRef.RulesView.ExpandVirtual();
+                MainWindowRef.UpdateLayout();
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+                File.WriteAllLines(
+                    Path.Combine(dir, "rules-gaps.txt"),
+                    MainWindowRef.RulesView.ReportCardGaps());
+                MainWindowRef.RenderToPng(Path.Combine(dir, "rules-expanded.png"));
+            }
         }
 
         // 托盘菜单是 Win32 原生菜单，由系统绘制，无法离线渲染成 PNG；

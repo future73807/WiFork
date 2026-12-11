@@ -24,7 +24,7 @@ public partial class RulesPage : UserControl
         SizeChanged += (_, _) => ApplyAdapterWidths();
     }
 
-    /// <summary>最小 280，间距 10，按可用宽度算每行几张、每张多宽。</summary>
+    /// <summary>最小 280，列间距 10，按可用宽度算每行几张、每张多宽。</summary>
     private void ApplyAdapterWidths()
     {
         // 用页面宽度算：WrapPanel 的 ActualWidth 是内容宽，会自我收缩，不能用
@@ -40,18 +40,122 @@ public partial class RulesPage : UserControl
         var columns = (int)Math.Floor((available + gap) / (minimum + gap));
         columns = Math.Max(1, columns);
 
-        var width = (available - gap * (columns - 1)) / columns;
+        // 列间距 10 只在卡片之间留，行尾那张不留，右边才和页面对齐
+        var width = Math.Floor((available - gap * (columns - 1)) / columns);
 
         foreach (var list in new[] { PhysicalList, VirtualList })
         {
+            var index = 0;
             foreach (var item in list.Items)
             {
                 if (item is FrameworkElement element)
                 {
                     element.Width = width;
+
+                    // WrapPanel 自己不产生间距，间距必须写在卡片外边距上
+                    var isRowEnd = (index % columns) == columns - 1;
+                    element.Margin = new Thickness(0, 0, isRowEnd ? 0 : gap, 10);
                 }
+
+                index++;
             }
         }
+    }
+
+    /// <summary>展开虚拟网卡分组，供截图核对列间距。</summary>
+    public void ExpandVirtual()
+    {
+        VirtualHeader.Tag = "open";
+        VirtualList.Visibility = Visibility.Visible;
+        VirtualChevronRotate.Angle = 0;
+        UpdateLayout();
+    }
+
+    /// <summary>
+    /// 网卡卡片列间距检查：同一行相邻卡片之间必须留出间隙，
+    /// 不能贴在一起（贴在一起看着就是一大块，分不清是几张卡）。
+    /// </summary>
+    public IReadOnlyList<string> ReportCardGaps()
+    {
+        UpdateLayout();
+
+        var lines = new List<string>
+        {
+            "网卡卡片列间距检查（同一行相邻卡片之间必须留间隙）",
+            string.Empty
+        };
+
+        var allOk = true;
+
+        foreach (var (name, list) in new (string, ItemsControl)[]
+                 {
+                     ("物理网卡", PhysicalList),
+                     ("虚拟网卡", VirtualList)
+                 })
+        {
+            var boxes = new List<Rect>();
+
+            foreach (var item in list.Items)
+            {
+                if (item is not FrameworkElement element || !element.IsVisible || element.ActualWidth <= 0)
+                {
+                    continue;
+                }
+
+                boxes.Add(element.TransformToAncestor(this)
+                    .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight)));
+            }
+
+            if (boxes.Count == 0)
+            {
+                lines.Add($"  {name}：无卡片，跳过");
+                continue;
+            }
+
+            // 按行分组：同一行的顶边一致（容差 1px）
+            var rows = boxes
+                .GroupBy(box => Math.Round(box.Top, 0))
+                .OrderBy(group => group.Key)
+                .ToList();
+
+            var gaps = new List<double>();
+
+            foreach (var row in rows)
+            {
+                var ordered = row.OrderBy(box => box.Left).ToList();
+                for (var i = 1; i < ordered.Count; i++)
+                {
+                    gaps.Add(ordered[i].Left - ordered[i - 1].Right);
+                }
+            }
+
+            if (gaps.Count == 0)
+            {
+                lines.Add($"  {name}：{boxes.Count} 张卡片，每行只 1 张，无相邻卡片可比");
+                continue;
+            }
+
+            var min = gaps.Min();
+            var max = gaps.Max();
+            var ok = min >= 8 && max <= 12;
+            allOk &= ok;
+
+            lines.Add($"  {name}：{boxes.Count} 张卡片，{rows.Count} 行，相邻间距 {min:F0}~{max:F0}px  判定={(ok ? "通过" : "不通过（应为 8~12px）")}");
+
+            // 最后一张卡片的右边缘要贴住页面右缘，不能留出多一列的空隙
+            var lastRight = boxes.Max(box => box.Right);
+            var pageRight = ActualWidth;
+            var edgeOk = Math.Abs(lastRight - pageRight) <= 12;
+            allOk &= edgeOk;
+            lines.Add($"      最右卡片右缘={lastRight:F0}  页面右缘={pageRight:F0}  判定={(edgeOk ? "通过" : "不通过（右侧多出空隙）")}");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：间距为 0 表示卡片贴在一起，视觉上会连成一片，分不清有几张卡。");
+
+        return lines;
     }
 
     public void Attach(AppServices services, MainWindow window)
