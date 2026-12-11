@@ -89,7 +89,6 @@
                 <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,16">
                     <TextBlock Text="目标地址" Style="{StaticResource FieldLabelStyle}" />
                     <ctl:PlaceholderTextBox x:Name="TargetsBox" Style="{StaticResource FieldAreaStyle}"
-                                            MaxHeight="240"
                                             Placeholder="每行一个，也可用空格或逗号分隔&#10;198.51.100.10&#10;198.51.100.11:8080" />
                     <TextBlock x:Name="TypeHint" Style="{StaticResource FieldHintStyle}" />
                     <TextBlock x:Name="TargetsError" FontSize="12" LineHeight="19" Foreground="{StaticResource BadBrush}"

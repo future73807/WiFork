@@ -72,6 +72,8 @@
 
     <!-- 控件高度：与旧版 control-h 一致 -->
     <sys:Double x:Key="ControlHeight">32</sys:Double>
+    <!-- 多行输入框的固定高度：内容再多也在框内滚动，不许把窗口撑大 -->
+    <sys:Double x:Key="ControlAreaHeight">128</sys:Double>
 
     <!-- 阴影：卡片一层薄 -->
     <DropShadowEffect x:Key="CardShadow" BlurRadius="2" ShadowDepth="1" Direction="270"
@@ -401,9 +403,9 @@
         </Setter>
     </Style>
 
-    <!-- 多行输入：去揉固定高度，内部可滚，占位文字靠顶 -->
+    <!-- 多行输入：固定高度，内部可滚，占位文字靠顶 -->
     <Style x:Key="FieldAreaStyle" TargetType="ctl:PlaceholderTextBox">
-        <Setter Property="MinHeight" Value="128" />
+        <Setter Property="Height" Value="{StaticResource ControlAreaHeight}" />
         <Setter Property="Padding" Value="10,8" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
@@ -413,6 +415,10 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="AcceptsReturn" Value="True" />
         <Setter Property="TextWrapping" Value="Wrap" />
+        <!-- 必须写在控件上：TextBoxBase 会用自己的这两个属性覆盖模板里写的值，
+             默认是 Hidden，所以只写在模板里滚动条永远不出现。 -->
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="VerticalContentAlignment" Value="Top" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -424,12 +430,12 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{StaticResource RadiusControl}">
-                        <Grid>
+                        <Grid ClipToBounds="True">
                             <!-- 内容层同样不给 Margin=Padding：TextBox 自己会缩进一次，
                                  重复给会让第一行文字比占位文字下移一个内边距。 -->
                             <ScrollViewer x:Name="PART_ContentHost"
-                                          VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled" />
+                                          VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}" />
                             <TextBlock x:Name="Ph"
                                        Text="{TemplateBinding Placeholder}"
                                        Margin="{TemplateBinding Padding}"

@@ -191,6 +191,98 @@ public partial class RuleDialog : UiFluentWindow
         NoteBox.Text = NoteBox.Placeholder;
     }
 
+    /// <summary>多行框当前高度，用于确认长文本没有把它撑大。</summary>
+    public double TargetsBoxHeight => TargetsBox.ActualHeight;
+
+    /// <summary>往多行框里塞远超可视高度的内容。</summary>
+    public void FillTargetsWithManyLines(int count)
+    {
+        var lines = new List<string>();
+        for (var i = 1; i <= count; i++)
+        {
+            lines.Add($"198.51.{(i / 250) % 250}.{i % 250}");
+        }
+
+        TargetsBox.Text = string.Join("\n", lines);
+        TargetsBox.CaretIndex = TargetsBox.Text.Length;
+    }
+
+    /// <summary>
+    /// 多行框滚动检查：长文本必须在框内滚动，不能把窗口或输入框撑大。
+    /// </summary>
+    public IReadOnlyList<string> ReportAreaScroll(double windowHeightBefore, double boxHeightBefore)
+    {
+        UpdateLayout();
+
+        var lines = new List<string>
+        {
+            "多行输入框滚动检查（长文本不能把窗口撑大）",
+            string.Empty
+        };
+
+        var windowHeightAfter = ActualHeight;
+        var boxHeightAfter = TargetsBox.ActualHeight;
+
+        var windowOk = Math.Abs(windowHeightAfter - windowHeightBefore) < 0.5;
+        var boxOk = Math.Abs(boxHeightAfter - boxHeightBefore) < 0.5;
+
+        lines.Add($"窗口高度：{windowHeightBefore:F1} -> {windowHeightAfter:F1}  判定={(windowOk ? "通过" : "不通过（被撑大了）")}");
+        lines.Add($"多行框高度：{boxHeightBefore:F1} -> {boxHeightAfter:F1}  判定={(boxOk ? "通过" : "不通过（被撑大了）")}");
+
+        var host = TargetsBox.Template.FindName("PART_ContentHost", TargetsBox) as ScrollViewer;
+        var bar = host?.Template.FindName("PART_VerticalScrollBar", host) as System.Windows.Controls.Primitives.ScrollBar;
+
+        var scrollOk = false;
+        if (host is null || bar is null)
+        {
+            lines.Add("滚动结构：未找到 PART_ContentHost / PART_VerticalScrollBar  判定=不通过");
+        }
+        else
+        {
+            scrollOk = bar.IsVisible && host.ScrollableHeight > 0;
+
+            lines.Add(string.Empty);
+            lines.Add($"内容总高={host.ExtentHeight:F1}  可视高={host.ViewportHeight:F1}  可滚动量={host.ScrollableHeight:F1}");
+            lines.Add($"竖向滚动条：可见={bar.IsVisible} 宽={bar.ActualWidth:F0} 当前偏移={host.VerticalOffset:F1}");
+            lines.Add($"滚动判定：{(scrollOk ? "通过" : "不通过（内容溢出却没有滚动条）")}");
+
+            // 滚动条必须整根落在框内，且滑块离右缘留一点，不能压住边框
+            var boxRect = TargetsBox.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, TargetsBox.ActualWidth, TargetsBox.ActualHeight));
+            var barRect = bar.TransformToAncestor(this)
+                .TransformBounds(new Rect(0, 0, bar.ActualWidth, bar.ActualHeight));
+            var track = bar.Template.FindName("PART_Track", bar) as System.Windows.Controls.Primitives.Track;
+            var thumb = track?.Thumb;
+
+            var insideOk = barRect.Right <= boxRect.Right + 0.5
+                           && barRect.Top >= boxRect.Top - 0.5
+                           && barRect.Bottom <= boxRect.Bottom + 0.5;
+
+            var thumbGap = -1d;
+            if (thumb is not null)
+            {
+                var thumbRect = thumb.TransformToAncestor(this)
+                    .TransformBounds(new Rect(0, 0, thumb.ActualWidth, thumb.ActualHeight));
+                thumbGap = boxRect.Right - thumbRect.Right;
+            }
+
+            // 滑块离右缘 2~6px：贴死看不出来，太远又像浮在内容里
+            var thumbOk = thumbGap >= 2 && thumbGap <= 6;
+
+            lines.Add($"滚动条范围：上={barRect.Top - boxRect.Top:F1} 下={barRect.Bottom - boxRect.Top:F1}（框高 {boxRect.Height:F1}）  判定={(insideOk ? "通过" : "不通过（超出输入框）")}");
+            lines.Add($"滑块离框右缘：{thumbGap:F1}px  判定={(thumbOk ? "通过" : "不通过（应为 2~6px）")}");
+
+            scrollOk &= insideOk && thumbOk;
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(windowOk && boxOk && scrollOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：多行框高度固定，内容超出时在框内滚动；窗口高度不随输入内容变化。");
+
+        return lines;
+    }
+
     /// <summary>
     /// 占位文字与真实文字的位置测量。
     /// 直接比几何：占位层 Ph 的矩形 vs 输入框内第一个字符的矩形。

@@ -249,6 +249,18 @@ public partial class App : Application
             dialog.UpdateLayout();
             SaveWindow(dialog, width, height, Path.Combine(dir, "rule-dialog-typed.png"));
 
+            // 长文本态：必须框内滚动，不许把窗口撑大
+            var windowHeightBefore = dialog.ActualHeight;
+            var boxHeightBefore = dialog.TargetsBoxHeight;
+            dialog.FillTargetsWithManyLines(40);
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            dialog.UpdateLayout();
+            File.WriteAllLines(
+                Path.Combine(dir, "dialog-scroll.txt"),
+                dialog.ReportAreaScroll(windowHeightBefore, boxHeightBefore));
+            SaveWindow(dialog, (int)Math.Ceiling(dialog.ActualWidth), (int)Math.Ceiling(dialog.ActualHeight),
+                Path.Combine(dir, "rule-dialog-longtext.png"));
+
             dialog.Close();
         }
         catch (Exception ex)
