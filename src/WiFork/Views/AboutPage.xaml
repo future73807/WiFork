@@ -139,9 +139,11 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- 内边距交给 ScrollViewer：Border 自身不留 padding，
+                     滚动条才会贴住边框内缘，而不是浮在里面。 -->
                 <Border Background="{StaticResource LayerSubtleBrush}"
-                        CornerRadius="4" Padding="12,10" MaxHeight="240">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        CornerRadius="4" MaxHeight="240">
+                    <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" Padding="12,10">
                         <TextBlock x:Name="LogText" Text="暂无日志" FontFamily="Cascadia Mono, Consolas, monospace"
                                    FontSize="12" LineHeight="19" TextWrapping="Wrap" />
                     </ScrollViewer>

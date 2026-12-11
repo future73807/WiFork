@@ -363,13 +363,17 @@
                                           VerticalAlignment="Center"
                                           VerticalScrollBarVisibility="Hidden"
                                           HorizontalScrollBarVisibility="Hidden" />
-                            <!-- 占位层：不接收鼠标，否则第一行的点击会被它吃掉 -->
+                            <!-- 占位层：不接收鼠标（否则第一行点击会被吃掉）。
+                                 LineHeight 置 NaN：用字体自然行高，与 TextBox 内部行高一致；
+                                 否则全局 22px 行高会让多行提示的行距与实际输入文字错位。 -->
                             <TextBlock x:Name="Ph"
                                        Text="{TemplateBinding Placeholder}"
                                        Margin="{TemplateBinding Padding}"
                                        VerticalAlignment="Center"
                                        IsHitTestVisible="False"
                                        TextTrimming="CharacterEllipsis"
+                                       LineHeight="{x:Static sys:Double.NaN}"
+                                       LineStackingStrategy="MaxHeight"
                                        Foreground="{StaticResource TextTertiaryBrush}"
                                        Visibility="Collapsed" />
                         </Grid>
@@ -381,8 +385,10 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource StrokeFocusBrush}" />
                         </Trigger>
+                        <!-- 聚焦时隐藏提示：否则光标会叠在提示文字上，看着就是错位 -->
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Ph" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
@@ -427,6 +433,8 @@
                                        VerticalAlignment="Top"
                                        TextWrapping="Wrap"
                                        IsHitTestVisible="False"
+                                       LineHeight="{x:Static sys:Double.NaN}"
+                                       LineStackingStrategy="MaxHeight"
                                        Foreground="{StaticResource TextTertiaryBrush}"
                                        Visibility="Collapsed" />
                         </Grid>
@@ -438,8 +446,10 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource StrokeFocusBrush}" />
                         </Trigger>
+                        <!-- 聚焦时隐藏提示，避免光标叠在提示文字上 -->
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Ph" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45" />

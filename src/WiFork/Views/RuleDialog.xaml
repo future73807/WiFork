@@ -5,8 +5,9 @@
                  xmlns:ctl="clr-namespace:WiFork.Controls"
                  xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
                  Title="新增规则"
-                 Width="820" Height="700"
-                 MinWidth="700" MinHeight="560"
+                 Width="820"
+                 SizeToContent="Height"
+                 MinHeight="520" MaxHeight="860"
                  FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
                  FontSize="14"
                  Foreground="{StaticResource TextPrimaryBrush}"
@@ -125,9 +126,9 @@
                                             Placeholder="可选，会显示在规则卡片上" />
                 </StackPanel>
 
-                <!-- 启用 -->
-                <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal"
-                            Margin="0,0,0,8">
+                <!-- 启用：仅编辑已有规则时显示；新增时默认启用，开关在规则页操作 -->
+                <StackPanel x:Name="EnabledRow" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
+                            Orientation="Horizontal" Margin="0,0,0,8">
                     <ctl:Toggle x:Name="EnabledToggle" IsOn="True" VerticalAlignment="Center" />
                     <TextBlock Text="启用这条规则" Style="{StaticResource BodyStyle}" Margin="10,0,0,0"
                                VerticalAlignment="Center" />
@@ -135,8 +136,9 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- 底部按钮栏 -->
-        <Border Grid.Row="2" Background="{StaticResource LayerSubtleBrush}"
+        <!-- 底部按钮栏：底色与正文一致，只用一条上边框分隔，
+             避免整条灰底与上面的卡片颜色不一致 -->
+        <Border Grid.Row="2" Background="Transparent"
                 BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0"
                 Padding="24,12">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

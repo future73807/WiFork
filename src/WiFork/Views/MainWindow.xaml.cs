@@ -32,6 +32,12 @@ public partial class MainWindow : UiFluentWindow
         _services = services;
         InitializeComponent();
 
+        // 任务栏 / Alt+Tab 图标（不设则取窗口类默认图标，可能取不到）
+        if (AppIcon.Window is not null)
+        {
+            Icon = AppIcon.Window;
+        }
+
         HomeView.Attach(services, this);
         RulesView.Attach(services, this);
         BackupsView.Attach(services, this);

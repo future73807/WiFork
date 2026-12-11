@@ -250,30 +250,30 @@
                 </Button>
             </StackPanel>
 
-            <!-- 内容区：与导航紧邻，中间不再留透明缝 -->
+            <!-- 内容区：与导航紧邻，中间不留透明缝。
+                 页头放在 ScrollViewer 内部：这样滚动条能贯穿到标题栏下沿，
+                 否则滚动条只覆盖正文区，看起来"没置顶"。
+                 滚动条贴 ScrollViewer 右缘 = 窗口右缘，内容再内缩 28 留出间距。 -->
             <Grid Grid.Column="1">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <!-- 页头：旧版 .content padding 左16 右28 上4 + .page-head 上12 下18 -->
-                <StackPanel Grid.Row="0" Margin="16,16,28,18">
-                    <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitleStyle}" Text="首页" />
-                    <TextBlock x:Name="PageSubtitle" Style="{StaticResource PageSubtitleStyle}"
-                               Text="把指定目标的流量切到另一张网卡，其余流量保持原路径"
-                               Margin="0,6,0,0" />
-                </StackPanel>
-
-                <!-- 内容内缩 40 = 旧版 padding 28 + 滚动条槽 10 + 1；滚动条贴窗口右缘 -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Visible"
+                <ScrollViewer x:Name="PageScroll"
+                              VerticalScrollBarVisibility="Visible"
                               HorizontalScrollBarVisibility="Disabled" Margin="16,0,0,0">
-                    <Grid Margin="0,0,40,32">
-                        <views:HomePage x:Name="HomeView" Visibility="Visible" />
-                        <views:RulesPage x:Name="RulesView" Visibility="Collapsed" />
-                        <views:BackupsPage x:Name="BackupsView" Visibility="Collapsed" />
-                        <views:AboutPage x:Name="AboutView" Visibility="Collapsed" />
-                    </Grid>
+                    <StackPanel Margin="0,0,28,32">
+                        <!-- 页头：旧版 .content padding 上4 + .page-head 上12 下18 -->
+                        <StackPanel Margin="0,16,0,18">
+                            <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitleStyle}" Text="首页" />
+                            <TextBlock x:Name="PageSubtitle" Style="{StaticResource PageSubtitleStyle}"
+                                       Text="把指定目标的流量切到另一张网卡，其余流量保持原路径"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+
+                        <Grid>
+                            <views:HomePage x:Name="HomeView" Visibility="Visible" />
+                            <views:RulesPage x:Name="RulesView" Visibility="Collapsed" />
+                            <views:BackupsPage x:Name="BackupsView" Visibility="Collapsed" />
+                            <views:AboutPage x:Name="AboutView" Visibility="Collapsed" />
+                        </Grid>
+                    </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Grid>

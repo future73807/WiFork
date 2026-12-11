@@ -119,6 +119,65 @@ function verify() {
 
     // 必须重新构建：验证工程引用 WiFork，--no-build 会用到上一次的旧程序集
     run(['run', '-c', 'Release', '--project', VERIFY_DIR], ROOT);
+
+    checkShotReports();
+}
+
+/// 截图副产物里的人工可读结论也要卡口：滚动条必须贴边、图标必须在、提示层不能挡输入
+function checkShotReports() {
+    const shotDir = path.join(ROOT, 'logs', 'shots');
+
+    const cases = [
+        { file: 'layout.txt', forbid: ['贴边=否', '不通过', '缺失'], require: ['窗口图标：已设置'] },
+        { file: 'dialog-fields.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
+        { file: 'window-chrome.txt', forbid: ['不通过'], require: ['整体判定：通过'] }
+    ];
+
+    let failed = 0;
+
+    for (const item of cases) {
+        const full = path.join(shotDir, item.file);
+        if (!fs.existsSync(full)) {
+            console.error(`FAIL  ${item.file} 不存在，先跑 shots`);
+            failed++;
+            continue;
+        }
+
+        const text = fs.readFileSync(full, 'utf8');
+        const bad = item.forbid.filter((word) => text.includes(word));
+        const missing = item.require.filter((word) => !text.includes(word));
+
+        if (bad.length === 0 && missing.length === 0) {
+            console.log(`PASS  ${item.file}`);
+            continue;
+        }
+
+        failed++;
+        console.error(`FAIL  ${item.file}`);
+        bad.forEach((word) => console.error(`        出现禁止内容：${word}`));
+        missing.forEach((word) => console.error(`        缺少必需内容：${word}`));
+    }
+
+    // 主页面竖向滚动条必须顶到标题栏下沿（48），否则就是浮在页头下面
+    const layout = path.join(shotDir, 'layout.txt');
+    if (fs.existsSync(layout)) {
+        const text = fs.readFileSync(layout, 'utf8');
+        const block = text.split('ScrollViewer#PageScroll')[1] || '';
+        if (!/上=48(\D|$)/.test(block)) {
+            failed++;
+            console.error('FAIL  主页面滚动条没顶到标题栏下沿（上 != 48）');
+        }
+        else {
+            console.log('PASS  主页面滚动条顶到标题栏下沿');
+        }
+    }
+
+    if (failed > 0) {
+        console.error(`截图报告校验失败：${failed} 项`);
+        process.exit(1);
+    }
+
+    console.log('截图报告校验通过');
 }
 
 function publish() {

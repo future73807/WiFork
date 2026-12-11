@@ -227,35 +227,55 @@ public partial class App : Application
                 return;
             }
 
-            var backdrop = new System.Windows.Media.DrawingVisual();
-            using (var dc = backdrop.RenderOpen())
+            SaveWindow(dialog, width, height, Path.Combine(dir, "rule-dialog.png"));
+
+            // 聚焦态：提示文字必须消失，否则光标压在提示上，看着就是错位
+            foreach (var (name, focus) in new (string, Action)[]
+                     {
+                         ("rule-dialog-focus.png", dialog.FocusNameBox),
+                         ("rule-dialog-focus-area.png", dialog.FocusTargetsBox)
+                     })
             {
-                dc.DrawRectangle(
-                    new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)),
-                    null,
-                    new Rect(0, 0, width, height));
+                focus();
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                dialog.UpdateLayout();
+                SaveWindow(dialog, width, height, Path.Combine(dir, name));
             }
 
-            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
-                width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            rtb.Render(backdrop);
-
-            if (dialog.Content is System.Windows.Media.Visual root)
-            {
-                rtb.Render(root);
-            }
-
-            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
-
-            using var stream = File.Create(Path.Combine(dir, "rule-dialog.png"));
-            encoder.Save(stream);
             dialog.Close();
         }
         catch (Exception ex)
         {
             TryLog($"弹窗截图失败：{ex.GetType().Name} {ex.Message} @ {ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}");
         }
+    }
+
+    /// <summary>把窗口内容渲染成 PNG（不依赖屏幕，压缩包环境也能出图）。</summary>
+    private static void SaveWindow(Window window, int width, int height, string path)
+    {
+        var backdrop = new System.Windows.Media.DrawingVisual();
+        using (var dc = backdrop.RenderOpen())
+        {
+            dc.DrawRectangle(
+                new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF3, 0xF3, 0xF3)),
+                null,
+                new Rect(0, 0, width, height));
+        }
+
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        rtb.Render(backdrop);
+
+        if (window.Content is System.Windows.Media.Visual root)
+        {
+            rtb.Render(root);
+        }
+
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+
+        using var stream = File.Create(path);
+        encoder.Save(stream);
     }
 
     /// <summary>把托盘的两种状态菜单项写出来，并对原生菜单做一次构造自检。</summary>
@@ -395,7 +415,133 @@ public partial class App : Application
         lines.Add("说明：IsHitTestVisibleInChrome=False 时，点击会被系统当成拖动窗口，Click 事件永远不触发。");
 
         File.WriteAllLines(Path.Combine(dir, "window-chrome.txt"), lines);
+
+        WriteLayoutReport(dir, window);
     }
+
+    /// <summary>
+    /// 滚动条位置与窗口图标检查。
+    /// 滚动条必须贴住所在容器的内缘（不能浮在内容里），主页面滚动条还要顶到标题栏下沿。
+    /// </summary>
+    private static void WriteLayoutReport(string dir, Window window)
+    {
+        var taskbarIcon = ProbeTaskbarIcon(window);
+
+        var lines = new List<string>
+        {
+            "滚动条位置与窗口图标检查",
+            string.Empty,
+            $"窗口尺寸：{window.ActualWidth:0} x {window.ActualHeight:0}",
+            $"窗口图标：{(window.Icon is null ? "缺失（任务栏会退化成默认图标）" : "已设置")}",
+            $"任务栏实际收到的图标：{(taskbarIcon.HasIcon ? "有（WM_GETICON 返回非 0 句柄）" : "没有（任务栏会显示空白或默认图标）")}",
+            string.Empty,
+            "滚动条（坐标相对窗口左上角，Right 越大越靠右）："
+        };
+
+        var bars = new List<string>();
+        var allOk = window.Icon is not null && taskbarIcon.HasIcon;
+        var vertical = 0;
+
+        void Walk(System.Windows.DependencyObject node)
+        {
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(node, i);
+
+                if (child is System.Windows.Controls.Primitives.ScrollBar bar && bar.IsVisible)
+                {
+                    var rect = bar.TransformToAncestor(window)
+                        .TransformBounds(new Rect(0, 0, bar.ActualWidth, bar.ActualHeight));
+
+                    // 往外找最近的 ScrollViewer，再找它的容器，判断右侧是否贴边
+                    var owner = System.Windows.Media.VisualTreeHelper.GetParent(bar);
+                    string ownerName = "?";
+                    double containerRight = 0;
+                    for (var up = 0; up < 6 && owner is not null; up++)
+                    {
+                        if (owner is System.Windows.Controls.ScrollViewer scroller)
+                        {
+                            ownerName = Describe(scroller);
+                            var holder = System.Windows.Media.VisualTreeHelper.GetParent(scroller)
+                                         as System.Windows.FrameworkElement;
+                            if (holder is not null)
+                            {
+                                containerRight = holder.TransformToAncestor(window)
+                                    .TransformBounds(new Rect(0, 0, holder.ActualWidth, holder.ActualHeight)).Right;
+                            }
+
+                            break;
+                        }
+
+                        owner = System.Windows.Media.VisualTreeHelper.GetParent(owner);
+                    }
+
+                    var isVertical = bar.Orientation == System.Windows.Controls.Orientation.Vertical;
+                    var flush = !isVertical || Math.Abs(rect.Right - containerRight) < 0.5;
+                    allOk &= flush;
+
+                    if (isVertical)
+                    {
+                        vertical++;
+                    }
+
+                    bars.Add($"  {(isVertical ? "竖向" : "横向")}  归属={ownerName}");
+                    bars.Add($"      左={rect.Left:0.#} 上={rect.Top:0.#} 右={rect.Right:0.#} 下={rect.Bottom:0.#}");
+                    bars.Add($"      容器内缘={containerRight:0.#}  贴边={(flush ? "是" : "否")}");
+                }
+
+                Walk(child);
+            }
+        }
+
+        Walk(window);
+
+        lines.AddRange(bars);
+        lines.Add(string.Empty);
+        lines.Add($"竖向滚动条数量：{vertical}");
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+        lines.Add(string.Empty);
+        lines.Add("说明：某一项显示未贴边，就表示滚动条浮在内容里、没贴住容器右缘；主页面竖向滚动条上沿应为标题栏高度。");
+
+        File.WriteAllLines(Path.Combine(dir, "layout.txt"), lines);
+    }
+
+    /// <summary>给控件起个能看懂的名字，方便在报告里定位。</summary>
+    private static string Describe(System.Windows.DependencyObject node)
+    {
+        var name = (node as System.Windows.FrameworkElement)?.Name;
+        return string.IsNullOrEmpty(name) ? node.GetType().Name : $"{node.GetType().Name}#{name}";
+    }
+
+    /// <summary>
+    /// 问系统这个窗口到底有没有图标（WM_GETICON）。
+    /// 只检查 Window.Icon 属性不够——句柄没送进窗口时任务栏依然是空白。
+    /// </summary>
+    private static (bool HasIcon, long Handle) ProbeTaskbarIcon(Window window)
+    {
+        const uint WM_GETICON = 0x007F;
+        const int ICON_BIG = 1;
+
+        try
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return (false, 0);
+            }
+
+            var handle = SendMessage(hwnd, WM_GETICON, (IntPtr)ICON_BIG, IntPtr.Zero).ToInt64();
+            return (handle != 0, handle);
+        }
+        catch (Exception)
+        {
+            return (false, 0);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     /// <summary>读取命令行参数值，形如 --page rules。</summary>
     private static string? ReadArg(string name)

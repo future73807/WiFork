@@ -29,6 +29,11 @@ public partial class RuleDialog : UiFluentWindow
 
         InitializeComponent();
 
+        if (AppIcon.Window is not null)
+        {
+            Icon = AppIcon.Window;
+        }
+
         Title = existing is null ? "新增规则" : "编辑规则";
         DialogTitle.Text = Title;
 
@@ -72,7 +77,32 @@ public partial class RuleDialog : UiFluentWindow
             }
         }
 
+        // 新增规则不需要「启用」开关：默认启用，开关在规则页那一行上操作
+        if (existing is null)
+        {
+            EnabledRow.Visibility = Visibility.Collapsed;
+            EnabledToggle.IsOn = true;
+        }
+
         UpdateHint();
+    }
+
+    /// <summary>
+    /// 把焦点放到「规则名称」上，用于截图核对聚焦态提示文字是否隐藏。
+    /// </summary>
+    public void FocusNameBox()
+    {
+        NameBox.Focus();
+        System.Windows.Input.Keyboard.Focus(NameBox);
+    }
+
+    /// <summary>
+    /// 把焦点放到「目标地址」上，核对多行输入框的提示文字是否也随聚焦隐藏。
+    /// </summary>
+    public void FocusTargetsBox()
+    {
+        TargetsBox.Focus();
+        System.Windows.Input.Keyboard.Focus(TargetsBox);
     }
 
     /// <summary>
