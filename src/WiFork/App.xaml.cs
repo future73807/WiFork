@@ -51,6 +51,9 @@ public partial class App : Application
         MainWindow = MainWindowRef;
         MainWindowRef.Show();
 
+        // 后台预热网卡缓存：读网卡要起一次 PowerShell，提前读掉，首屏就不用等
+        _ = Services.Split.PrewarmAsync();
+
         // 允许用 --page 指定初始页面，便于截图核对
         var startPage = ReadArg("--page");
         if (!string.IsNullOrEmpty(startPage))
@@ -210,6 +213,9 @@ public partial class App : Application
 
             // 窗口刚显示时还没测量，等两拍布局完成再取尺寸
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            // 输入框首行可点性：占位层若拦了鼠标，第一行就输不进去
+            File.WriteAllLines(Path.Combine(dir, "dialog-fields.txt"), dialog.ProbeFields());
             dialog.UpdateLayout();
 
             var width = (int)Math.Ceiling(dialog.ActualWidth);

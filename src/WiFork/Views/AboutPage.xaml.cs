@@ -14,6 +14,12 @@ public partial class AboutPage : UserControl
     private MainWindow _window = null!;
     private bool _loaded;
 
+    /// <summary>权限是否已经成功查过一次；用于区分「首次加载中」与「真的没权限」。</summary>
+    private bool _adminLoaded;
+
+    /// <summary>日志是否已经读过一次；用于区分「首次加载中」与「确实没有日志」。</summary>
+    private bool _logLoaded;
+
     public AboutPage()
     {
         InitializeComponent();
@@ -65,6 +71,14 @@ public partial class AboutPage : UserControl
 
     private async Task RefreshAdminAsync()
     {
+        // 首次检查要起 PowerShell，先给提示避免空白
+        if (!_adminLoaded)
+        {
+            AdminDesc.Text = "正在检查运行权限…";
+            AdminChip.Visibility = Visibility.Collapsed;
+            RelaunchButton.Visibility = Visibility.Collapsed;
+        }
+
         bool admin;
         try
         {
@@ -76,6 +90,8 @@ public partial class AboutPage : UserControl
             _services.Store.AppendLog($"权限检查失败：{ex.Message}");
             admin = false;
         }
+
+        _adminLoaded = true;
 
         AdminDesc.Text = admin
             ? "当前以管理员权限运行，可以正常开启与关闭分流"
@@ -89,6 +105,12 @@ public partial class AboutPage : UserControl
     {
         var lines = int.TryParse(CurrentTag(LogLinesCombo), out var value) ? value : 200;
 
+        // 首次读日志时先给提示，避免一大块空白
+        if (!_logLoaded)
+        {
+            LogText.Text = "正在读取日志…";
+        }
+
         try
         {
             var log = await Task.Run(() => _services.Store.ReadLog(lines));
@@ -98,6 +120,8 @@ public partial class AboutPage : UserControl
         {
             LogText.Text = $"读取日志失败：{ex.Message}";
         }
+
+        _logLoaded = true;
     }
 
     private async void OnRefreshLog(object sender, RoutedEventArgs e)

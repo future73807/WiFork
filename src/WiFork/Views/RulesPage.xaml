@@ -35,10 +35,10 @@
                     <ctl:Icon Data="{StaticResource IconBranch}" Size="40" Opacity="0.5"
                               Foreground="{StaticResource TextTertiaryBrush}"
                               HorizontalAlignment="Center" />
-                    <TextBlock Text="还没有规则" FontSize="14" FontWeight="SemiBold"
+                    <TextBlock x:Name="RulesEmptyTitle" Text="还没有规则" FontSize="14" FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                HorizontalAlignment="Center" Margin="0,8,0,0" />
-                    <TextBlock Text="点「新增规则」，填要访问的地址，再选它该走哪张网卡。其余流量不受影响。"
+                    <TextBlock x:Name="RulesEmptyDesc" Text="点「新增规则」，填要访问的地址，再选它该走哪张网卡。其余流量不受影响。"
                                FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                HorizontalAlignment="Center" TextAlignment="Center"
                                MaxWidth="420" TextWrapping="Wrap" Margin="0,4,0,0" />

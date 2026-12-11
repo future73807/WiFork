@@ -60,22 +60,60 @@ public partial class RulesPage : UserControl
         _window = window;
     }
 
+    /// <summary>
+    /// 刷新规则与网卡。
+    /// 分两段：先用已有缓存立即渲染（切页不再空白），再异步补齐网卡。
+    /// 之前每次都等 PowerShell 读完网卡才渲染，所以每次打开都会闪一下空白。
+    /// </summary>
     public async Task RefreshAsync()
     {
         var config = _services.Store.LoadConfig();
         _rules = config.Rules.Select(rule => rule.Clone()).ToList();
 
+        // 第一段：有缓存就立即渲染，用户马上看到内容
+        var cached = _services.Split.CachedAdapters;
+        if (cached is not null)
+        {
+            _adapters = cached.ToList();
+            Apply();
+        }
+        else
+        {
+            // 完全没有缓存：先给一个明确的加载提示，而不是一片空白
+            ShowLoading();
+        }
+
+        // 第二段：补齐网卡。缓存新鲜就直接返回，不重复起 PowerShell
         try
         {
             _adapters = (await _services.Split.ListAdaptersAsync()).ToList();
+            Apply();
         }
         catch (BridgeException ex)
         {
             _services.Store.AppendLog($"读取网卡失败：{ex.Message}");
-            _adapters = new List<AdapterInfo>();
-        }
 
-        Apply();
+            // 读失败时保留上一份缓存，不要清空界面
+            if (cached is null)
+            {
+                _adapters = new List<AdapterInfo>();
+                Apply();
+            }
+        }
+    }
+
+    /// <summary>首次尚无缓存时的占位：告诉用户正在读，而不是空白。</summary>
+    private void ShowLoading()
+    {
+        CountText.Text = "正在读取网卡…";
+
+        RulesList.Visibility = Visibility.Collapsed;
+        RulesEmpty.Visibility = Visibility.Visible;
+        RulesEmptyTitle.Text = "正在读取网卡…";
+        RulesEmptyDesc.Text = "首次打开需要读取本机网卡列表，读完会自动刷新。";
+
+        PhysicalGroup.Visibility = Visibility.Collapsed;
+        VirtualGroup.Visibility = Visibility.Collapsed;
     }
 
     private void Apply()
@@ -86,6 +124,8 @@ public partial class RulesPage : UserControl
         {
             RulesList.Visibility = Visibility.Collapsed;
             RulesEmpty.Visibility = Visibility.Visible;
+            RulesEmptyTitle.Text = "还没有规则";
+            RulesEmptyDesc.Text = "点「新增规则」，填要访问的地址，再选它该走哪张网卡。其余流量不受影响。";
         }
         else
         {

@@ -25,6 +25,9 @@ public partial class BackupsPage : UserControl
     private MainWindow _window = null!;
     private List<BackupEntry> _backups = new();
 
+    /// <summary>是否已经成功读过一次；用于区分「首次加载中」与「确实没有备份」。</summary>
+    private bool _loaded;
+
     public BackupsPage()
     {
         InitializeComponent();
@@ -38,6 +41,12 @@ public partial class BackupsPage : UserControl
 
     public async Task RefreshAsync()
     {
+        // 首次进入还没有任何数据时先给提示，避免一片空白
+        if (!_loaded)
+        {
+            ShowLoading();
+        }
+
         try
         {
             _backups = (await _services.Split.ListBackupsAsync()).ToList();
@@ -48,7 +57,18 @@ public partial class BackupsPage : UserControl
             _backups = new List<BackupEntry>();
         }
 
+        _loaded = true;
         Apply();
+    }
+
+    /// <summary>首次尚无数据时的占位提示。</summary>
+    private void ShowLoading()
+    {
+        CountText.Text = "正在读取备份列表…";
+        TableBox.Visibility = Visibility.Collapsed;
+        EmptyBox.Visibility = Visibility.Visible;
+        EmptyTitle.Text = "正在读取备份列表…";
+        EmptyDesc.Text = "备份是按文件读取的，首次打开需要一点时间，读完会自动显示。";
     }
 
     private void Apply()
@@ -59,6 +79,8 @@ public partial class BackupsPage : UserControl
         {
             TableBox.Visibility = Visibility.Collapsed;
             EmptyBox.Visibility = Visibility.Visible;
+            EmptyTitle.Text = "还没有备份";
+            EmptyDesc.Text = "每次开启与关闭分流前都会自动备份完整路由表，也可以点「立即备份」手动存一份";
         }
         else
         {

@@ -37,11 +37,35 @@ public partial class HomePage : UserControl
             new Point(ToggleButton.ActualWidth / 2, ToggleButton.ActualHeight / 2));
     }
 
+    /// <summary>
+    /// 刷新首页。状态是本地文件读取（快），网卡走缓存。
+    /// 先用缓存立即渲染，避免切回首页时先闪一下「0 条路由」。
+    /// </summary>
     public async Task RefreshAsync()
     {
         var status = await _services.Split.GetStatusAsync();
+
+        var cached = _services.Split.CachedAdapters;
+        if (cached is not null)
+        {
+            Apply(status, cached);
+        }
+        else
+        {
+            // 首次还没有网卡缓存：先把状态渲染出来，网卡位置显示「正在读取」
+            Apply(status, Array.Empty<AdapterInfo>());
+            ShowAdapterLoading();
+        }
+
         var adapters = await SafeAdaptersAsync();
         Apply(status, adapters);
+    }
+
+    /// <summary>网卡还在读取时，把与网卡相关的字段标成读取中，而不是显示「未指定」。</summary>
+    private void ShowAdapterLoading()
+    {
+        MetricAdapter.Text = "正在读取…";
+        MetricAdapter.Foreground = (Brush)FindResource("TextTertiaryBrush");
     }
 
     private async Task<IReadOnlyList<AdapterInfo>> SafeAdaptersAsync()
@@ -93,6 +117,8 @@ public partial class HomePage : UserControl
             .ToList();
 
         MetricAdapter.Text = names.Count > 0 ? string.Join("、", names) : "未指定";
+        // 读取完成后恢复主文字色，避免停在加载态的灰色
+        MetricAdapter.Foreground = (Brush)FindResource("TextPrimaryBrush");
 
         // 明细路由表
         var rows = status.Routes.Select(route => new RouteRow(

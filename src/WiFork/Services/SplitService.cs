@@ -42,13 +42,65 @@ public sealed record EmergencyResult(List<RouteOutcome> Removed, string? Restore
 /// <summary>开启 / 关闭 / 急救 / 状态查询的流程编排。</summary>
 public sealed class SplitService
 {
+    /// <summary>网卡列表缓存有效期。网卡很少变，但插拔 U 盘网卡后要能较快反映出来。</summary>
+    private static readonly TimeSpan AdapterCacheTtl = TimeSpan.FromSeconds(30);
+
     private readonly BridgeClient _bridge;
     private readonly ConfigStore _store;
+
+    /// <summary>网卡列表缓存。读网卡要起一次 PowerShell，约数百毫秒，不能每次切页都等它。</summary>
+    private IReadOnlyList<AdapterInfo>? _adapterCache;
+
+    private DateTime _adapterCacheAt = DateTime.MinValue;
+
+    /// <summary>缓存是否仍然新鲜。</summary>
+    public bool AdapterCacheFresh =>
+        _adapterCache is not null && DateTime.UtcNow - _adapterCacheAt < AdapterCacheTtl;
+
+    /// <summary>同步取已缓存的网卡；没有缓存时返回 null。界面先用它立即渲染，避免空白。</summary>
+    public IReadOnlyList<AdapterInfo>? CachedAdapters => _adapterCache;
 
     public SplitService(BridgeClient bridge, ConfigStore store)
     {
         _bridge = bridge;
         _store = store;
+    }
+
+    /// <summary>
+    /// 读网卡列表。默认走缓存：缓存新鲜就直接返回，不重新起 PowerShell。
+    /// force=true 时强制重新读（关键操作与手动刷新用）。
+    /// </summary>
+    public async Task<IReadOnlyList<AdapterInfo>> ListAdaptersAsync(bool force = false)
+    {
+        if (!force && AdapterCacheFresh)
+        {
+            return _adapterCache!;
+        }
+
+        var list = await _bridge.InvokeAsync<List<AdapterInfo>>("list-adapters");
+
+        _adapterCache = list;
+        _adapterCacheAt = DateTime.UtcNow;
+
+        return list;
+    }
+
+    /// <summary>后台预热网卡缓存，让首屏不用等。</summary>
+    public async Task PrewarmAsync()
+    {
+        try
+        {
+            await ListAdaptersAsync();
+        }
+        catch (BridgeException)
+        {
+            // 预热失败不影响使用，界面真正需要时会再报错
+        }
+    }
+
+    public async Task<IReadOnlyList<BackupEntry>> ListBackupsAsync()
+    {
+        return await _bridge.InvokeAsync<List<BackupEntry>>("list-backups");
     }
 
     public async Task<bool> EnsureAdminAsync()
@@ -60,16 +112,6 @@ public sealed class SplitService
             throw new SplitException("需要管理员权限，请以管理员身份重新启动程序", "NOT_ADMIN");
         }
         return true;
-    }
-
-    public async Task<IReadOnlyList<AdapterInfo>> ListAdaptersAsync()
-    {
-        return await _bridge.InvokeAsync<List<AdapterInfo>>("list-adapters");
-    }
-
-    public async Task<IReadOnlyList<BackupEntry>> ListBackupsAsync()
-    {
-        return await _bridge.InvokeAsync<List<BackupEntry>>("list-backups");
     }
 
     public async Task<BackupEntry> CreateBackupAsync(string reason)
@@ -127,7 +169,8 @@ public sealed class SplitService
             throw new SplitException("分流已处于开启状态，请先关闭", "ALREADY_ACTIVE");
         }
 
-        var adapters = await ListAdaptersAsync();
+        // 开启前强制读最新网卡：网卡刚插拔时用缓存会校验到过期的网关
+        var adapters = await ListAdaptersAsync(force: true);
         var enabledRules = config.Rules.Where(rule => rule.Enabled).ToList();
 
         if (enabledRules.Count == 0)

@@ -2,14 +2,9 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using UiFluentWindow = Wpf.Ui.Controls.FluentWindow;
-using UiButton = Wpf.Ui.Controls.Button;
-using UiTextBox = Wpf.Ui.Controls.TextBox;
-using UiToggleSwitch = Wpf.Ui.Controls.ToggleSwitch;
-using UiSymbolIcon = Wpf.Ui.Controls.SymbolIcon;
-using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
-using ControlAppearance = Wpf.Ui.Controls.ControlAppearance;
-using InfoBarSeverity = Wpf.Ui.Controls.InfoBarSeverity;
 using WiFork.Models;
 using WiFork.Services;
 
@@ -35,6 +30,7 @@ public partial class RuleDialog : UiFluentWindow
         InitializeComponent();
 
         Title = existing is null ? "新增规则" : "编辑规则";
+        DialogTitle.Text = Title;
 
         // 只列已连接的网卡
         var usable = adapters.Where(a => a.IsUp).ToList();
@@ -77,6 +73,120 @@ public partial class RuleDialog : UiFluentWindow
         }
 
         UpdateHint();
+    }
+
+    /// <summary>
+    /// 检查每个输入框「第一行」能否被点中。
+    /// 做法：在框内第一行的位置做命中测试，命中的元素必须在这个输入框的子树里；
+    /// 如果命中占位层或别的控件，说明第一行会被挡住、输不进文字。
+    /// </summary>
+    public IReadOnlyList<string> ProbeFields()
+    {
+        UpdateLayout();
+
+        var lines = new List<string>
+        {
+            "输入框首行可点性检查（命中结果必须落在该输入框内部）",
+            string.Empty
+        };
+
+        var fields = new (string Name, System.Windows.Controls.Control Control)[]
+        {
+            ("规则名称 NameBox", NameBox),
+            ("目标地址 TargetsBox", TargetsBox),
+            ("路由度量 MetricBox", MetricBox),
+            ("备注 NoteBox", NoteBox)
+        };
+
+        var allOk = true;
+
+        foreach (var (name, control) in fields)
+        {
+            if (!control.IsVisible || control.ActualWidth <= 0)
+            {
+                lines.Add($"  {name}：未显示，跳过");
+                continue;
+            }
+
+            // 第一行的位置：左侧内边距往右一点，垂直方向取顶部内边距 + 半行高
+            var x = control.Padding.Left + 6;
+            var y = Math.Max(6, control.Padding.Top + 11);
+
+            // InputHitTest 走的是输入系统的命中逻辑，会跳过 IsHitTestVisible=False 的占位层；
+            // VisualTreeHelper.HitTest 不跳过，用它会把占位层误判成「挡住」。
+            var hitElement = control.InputHitTest(new Point(x, y)) as DependencyObject;
+
+            var inside = IsDescendantOf(hitElement, control);
+            allOk &= inside;
+
+            var hitName = hitElement switch
+            {
+                null => "未命中",
+                System.Windows.Controls.TextBox textBox when ReferenceEquals(textBox, control) => "输入框本身",
+                _ => hitElement.GetType().Name
+            };
+
+            lines.Add($"  {name}  ({x:F0},{y:F0}) 命中 {hitName}  判定={(inside ? "通过" : "不通过")}");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
+
+        return lines;
+    }
+
+    private static bool IsDescendantOf(DependencyObject? node, DependencyObject ancestor)
+    {
+        while (node is not null)
+        {
+            if (ReferenceEquals(node, ancestor))
+            {
+                return true;
+            }
+
+            node = VisualTreeHelper.GetParent(node);
+        }
+
+        return false;
+    }
+
+    /// <summary>标题栏拖动：拖动标题栏可移动弹窗，点在其他控件上不触发。</summary>
+    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        // 点按钮时不拖动（ButtonBase 已标记 Handled，这里再按来源防一层）
+        if (FindAncestor<System.Windows.Controls.Button>(e.OriginalSource as DependencyObject) is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+            // 鼠标已抬起时会抛，忽略即可
+        }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? node) where T : DependencyObject
+    {
+        while (node is not null)
+        {
+            if (node is T match)
+            {
+                return match;
+            }
+
+            node = VisualTreeHelper.GetParent(node);
+        }
+
+        return null;
     }
 
     private string CurrentType =>

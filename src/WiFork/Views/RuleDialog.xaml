@@ -3,27 +3,54 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:ctl="clr-namespace:WiFork.Controls"
+                 xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
                  Title="新增规则"
                  Width="820" Height="700"
-                 Background="Transparent"
-                 WindowBackdropType="Acrylic"
-                 ExtendsContentIntoTitleBar="True"
+                 MinWidth="700" MinHeight="560"
+                 FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
+                 FontSize="14"
+                 Foreground="{StaticResource TextPrimaryBrush}"
                  WindowStartupLocation="CenterOwner"
-                 ResizeMode="CanResize">
-    <Grid>
+                 ResizeMode="CanResize"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="None"
+                 Background="{StaticResource LayerBrush}">
+
+    <Grid Background="{StaticResource LayerBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="新增规则" />
-
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,8,24,8">
+        <!-- 标题栏：48 高，与主窗口同尺寸；只有标题与关闭按钮，拖动自己处理 -->
+        <Border Grid.Row="0" Height="48" Background="{StaticResource LayerBrush}"
+                BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1"
+                MouseLeftButtonDown="OnTitleBarMouseDown">
             <Grid>
+                <TextBlock x:Name="DialogTitle" Text="新增规则" FontSize="14" FontWeight="SemiBold"
+                           Margin="20,0,0,0" VerticalAlignment="Center" />
+
+                <Button x:Name="DialogCloseButton" Style="{StaticResource DialogCloseButtonStyle}"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="OnCancel">
+                    <Canvas Width="16" Height="16">
+                        <Path Data="M 4.2,4.2 L 11.8,11.8 M 11.8,4.2 L 4.2,11.8"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.2" />
+                    </Canvas>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- 表单区：左右 24，顶部 16，底部 8；两列等宽，中间 20 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Grid Margin="24,16,24,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
@@ -32,26 +59,25 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- 规则名称 -->
-                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,14">
-                    <TextBlock Text="规则名称" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ui:TextBox x:Name="NameBox" PlaceholderText="例如：生产环境" />
+                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,16">
+                    <TextBlock Text="规则名称" Style="{StaticResource FieldLabelStyle}" />
+                    <ctl:PlaceholderTextBox x:Name="NameBox" Style="{StaticResource FieldStyle}"
+                                            Placeholder="例如：生产环境" />
                 </StackPanel>
 
                 <!-- 类型 -->
-                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,14">
-                    <TextBlock Text="类型" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ComboBox x:Name="TypeCombo" SelectedIndex="0" SelectionChanged="OnTypeChanged" Style="{StaticResource ComboBoxStyle}" >
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Content}" VerticalAlignment="Center" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
+                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,16">
+                    <TextBlock Text="类型" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox x:Name="TypeCombo" SelectedIndex="0" SelectionChanged="OnTypeChanged"
+                              Style="{StaticResource ComboBoxStyle}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Content}" VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
                         <ComboBoxItem Content="IP 地址" Tag="ip" />
                         <ComboBoxItem Content="网段" Tag="cidr" />
                         <ComboBoxItem Content="域名" Tag="domain" />
@@ -59,56 +85,49 @@
                 </StackPanel>
 
                 <!-- 目标地址 -->
-                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,14">
-                    <TextBlock Text="目标地址" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ui:TextBox x:Name="TargetsBox" AcceptsReturn="True" TextWrapping="Wrap"
-                                 MinHeight="128" MaxHeight="240"
-                                 VerticalScrollBarVisibility="Auto"
-                                 PlaceholderText="每行一个，也可用空格或逗号分隔&#10;198.51.100.10&#10;198.51.100.11:8080" />
-                    <TextBlock x:Name="TypeHint" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextTertiaryBrush}"
-                               TextWrapping="Wrap" Margin="0,6,0,0" />
-                    <TextBlock x:Name="TargetsError" FontSize="12" LineHeight="19" Foreground="#C42B1C"
+                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,16">
+                    <TextBlock Text="目标地址" Style="{StaticResource FieldLabelStyle}" />
+                    <ctl:PlaceholderTextBox x:Name="TargetsBox" Style="{StaticResource FieldAreaStyle}"
+                                            MaxHeight="240"
+                                            Placeholder="每行一个，也可用空格或逗号分隔&#10;198.51.100.10&#10;198.51.100.11:8080" />
+                    <TextBlock x:Name="TypeHint" Style="{StaticResource FieldHintStyle}" />
+                    <TextBlock x:Name="TargetsError" FontSize="12" LineHeight="19" Foreground="{StaticResource BadBrush}"
                                TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
                 </StackPanel>
 
                 <!-- 走哪张网卡 -->
-                <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,14">
-                    <TextBlock Text="走哪张网卡" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,16">
+                    <TextBlock Text="走哪张网卡" Style="{StaticResource FieldLabelStyle}" />
                     <Grid>
                         <ComboBox x:Name="AdapterCombo" DisplayMemberPath="Label"
                                   Style="{StaticResource ComboBoxStyle}"
                                   SelectionChanged="OnAdapterChanged" />
-                        <!-- 没选网卡时显示的占位提示 -->
+                        <!-- 没选网卡时显示的占位提示；不接收鼠标，避免挡住下拉 -->
                         <TextBlock x:Name="AdapterPlaceholder" Text="请选择目标网卡"
                                    FontSize="14" Foreground="{StaticResource TextTertiaryBrush}"
                                    Margin="11,0,0,0" VerticalAlignment="Center"
                                    IsHitTestVisible="False" />
                     </Grid>
-                    <TextBlock x:Name="AdapterHint" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextTertiaryBrush}" Margin="0,6,0,0" />
+                    <TextBlock x:Name="AdapterHint" Style="{StaticResource FieldHintStyle}" />
                 </StackPanel>
 
                 <!-- 路由度量 -->
-                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,14">
-                    <TextBlock Text="路由度量" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ui:TextBox x:Name="MetricBox" Text="1" />
-                    <TextBlock Text="越小优先级越高" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextTertiaryBrush}" Margin="0,6,0,0" />
+                <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,16">
+                    <TextBlock Text="路由度量" Style="{StaticResource FieldLabelStyle}" />
+                    <ctl:PlaceholderTextBox x:Name="MetricBox" Text="1" Style="{StaticResource FieldStyle}" />
+                    <TextBlock Style="{StaticResource FieldHintStyle}" Text="越小优先级越高" />
                 </StackPanel>
 
                 <!-- 备注 -->
-                <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,14">
-                    <TextBlock Text="备注" FontSize="12" LineHeight="19"
-                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
-                    <ui:TextBox x:Name="NoteBox" PlaceholderText="可选，会显示在规则卡片上" />
+                <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,16">
+                    <TextBlock Text="备注" Style="{StaticResource FieldLabelStyle}" />
+                    <ctl:PlaceholderTextBox x:Name="NoteBox" Style="{StaticResource FieldStyle}"
+                                            Placeholder="可选，会显示在规则卡片上" />
                 </StackPanel>
 
                 <!-- 启用 -->
-                <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal">
+                <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal"
+                            Margin="0,0,0,8">
                     <ctl:Toggle x:Name="EnabledToggle" IsOn="True" VerticalAlignment="Center" />
                     <TextBlock Text="启用这条规则" Style="{StaticResource BodyStyle}" Margin="10,0,0,0"
                                VerticalAlignment="Center" />
@@ -116,6 +135,7 @@
             </Grid>
         </ScrollViewer>
 
+        <!-- 底部按钮栏 -->
         <Border Grid.Row="2" Background="{StaticResource LayerSubtleBrush}"
                 BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0"
                 Padding="24,12">
@@ -127,10 +147,3 @@
         </Border>
     </Grid>
 </ui:FluentWindow>
-
-
-
-
-
-
-

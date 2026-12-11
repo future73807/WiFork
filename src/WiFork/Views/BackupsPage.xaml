@@ -68,10 +68,10 @@
                     <ctl:Icon Data="{StaticResource IconSave}" Size="40" Opacity="0.5"
                               Foreground="{StaticResource TextTertiaryBrush}"
                               HorizontalAlignment="Center" />
-                    <TextBlock Text="还没有备份" FontSize="14" FontWeight="SemiBold"
+                    <TextBlock x:Name="EmptyTitle" Text="还没有备份" FontSize="14" FontWeight="SemiBold"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                HorizontalAlignment="Center" Margin="0,8,0,0" />
-                    <TextBlock Text="每次开启与关闭分流前都会自动备份完整路由表，也可以点「立即备份」手动存一份"
+                    <TextBlock x:Name="EmptyDesc" Text="每次开启与关闭分流前都会自动备份完整路由表，也可以点「立即备份」手动存一份"
                                FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
                                HorizontalAlignment="Center" TextAlignment="Center"
                                MaxWidth="420" TextWrapping="Wrap" Margin="0,4,0,0" />
