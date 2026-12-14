@@ -18,6 +18,20 @@
     </application>
   </compatibility>
 
+  <!--
+      必须声明 comctl32 v6。
+      托盘右键菜单走的是 TrackPopupMenuEx，由系统绘制；
+      没有这条依赖时，系统按「经典控件」渲染菜单：方角、窄行高、老字体，
+      看起来就是自己仿的样式。声明 v6 后才是 Win11 原生的圆角现代菜单。
+  -->
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls"
+                        version="6.0.0.0" processorArchitecture="*"
+                        publicKeyToken="6595b64144ccf1df" language="*" />
+    </dependentAssembly>
+  </dependency>
+
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>

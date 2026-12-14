@@ -50,8 +50,17 @@ public sealed class TrayService : IDisposable
     private const int ID_EMERGENCY = 3;
     private const int ID_QUIT = 4;
 
-    /// <summary>菜单项图标尺寸（96 DPI 下的逻辑像素，实际按 DPI 放大）。</summary>
+    /// <summary>菜单项图标尺寸（96 DPI 下的逻辑像素，实际取系统小图标度量）。</summary>
     private const int IconSize = 16;
+
+    private const int SM_CXSCREEN = 0;
+    private const int SM_CYSCREEN = 1;
+    private const int SM_CXSMICON = 49;
+    private const int SM_CYSMICON = 50;
+
+    private const uint MIIM_STRING = 0x00000040;
+    private const byte VK_ESCAPE = 0x1B;
+    private const uint KEYEVENTF_KEYUP = 0x0002;
 
     private readonly HwndSource _source;
     private readonly Action _showWindow;
@@ -141,10 +150,293 @@ public sealed class TrayService : IDisposable
         lines.Add($"条目总数（含 2 条分隔线）：{GetMenuItemCount(menu)}");
         lines.Add($"图标位图：{_menuBitmaps.Count} 张全部创建成功");
 
+        // 回读每项文字：图文共存不能把文字顶掉
+        lines.Add(string.Empty);
+        lines.Add("回读菜单项文字（必须与设计文案一致，不能为空）：");
+
+        var expected = active
+            ? new[] { "显示主界面", "关闭分流", "急救重置", "退出" }
+            : new[] { "显示主界面", "开启分流", "急救重置", "退出" };
+
+        var texts = ReadMenuItemTexts(menu);
+        var allOk = true;
+
+        for (var i = 0; i < texts.Count; i++)
+        {
+            var text = texts[i];
+            var ok = i < expected.Length && text == expected[i];
+            allOk &= ok;
+
+            lines.Add($"  {(text.Length == 0 ? "(空)" : text),-12} 期望 {(i < expected.Length ? expected[i] : "—"),-12} 判定={(ok ? "通过" : "不通过")}");
+        }
+
+        lines.Add(string.Empty);
+        lines.Add($"文字判定：{(allOk ? "通过" : "不通过")}");
+
+        // 菜单字体：声明了 comctl32 v6 才会是现代主题字体
+        var font = GetSystemMenuFontName();
+        lines.Add($"菜单字体：{font}");
+        lines.Add($"控件版本：{(IsCommonControlsV6() ? "v6（现代主题）" : "经典（未声明 comctl32 v6，菜单会退化成方角老样式）")}");
+
         DestroyMenu(menu);
         ReleaseMenuBitmaps();
 
         return lines;
+    }
+
+    /// <summary>
+    /// 真实弹出系统菜单并抓屏。
+    /// 系统菜单画在桌面上，不经过 WPF 渲染，RenderTargetBitmap 抓不到，
+    /// 只能把菜单弹出来、抓屏幕、再发 Esc 关掉。用于核对菜单是否原生圆角样式。
+    /// </summary>
+    public IReadOnlyList<string> CaptureMenuOnScreen(string path, bool active)
+    {
+        var lines = new List<string> { "托盘菜单真机抓屏" };
+
+        var menu = CreatePopupMenu();
+        if (menu == IntPtr.Zero)
+        {
+            lines.Add("创建菜单失败");
+            return lines;
+        }
+
+        BuildMenuItems(menu, active);
+
+        var hwnd = _source.Handle;
+        SetForegroundWindow(hwnd);
+        PostMessage(hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
+
+        GetCursorPos(out var original);
+        var screenWidth = GetSystemMetrics(SM_CXSCREEN);
+        var screenHeight = GetSystemMetrics(SM_CYSCREEN);
+
+        // 把光标放到屏幕中部，菜单从光标位置向左上展开，四周都留着背景
+        SetCursorPos(screenWidth / 2, screenHeight / 2);
+        GetCursorPos(out var point);
+
+        lines.Add($"屏幕：{screenWidth} x {screenHeight}");
+        lines.Add($"弹出位置：{point.X}, {point.Y}");
+
+        // 菜单是模态的，TrackPopupMenuEx 会阻塞到菜单关闭；
+        // 抓屏和关菜单必须放到后台线程里做。
+        var captured = false;
+        var worker = new Thread(() =>
+        {
+            Thread.Sleep(900);
+            captured = CaptureScreen(path);
+            PressEscape();
+        })
+        {
+            IsBackground = true
+        };
+        worker.SetApartmentState(ApartmentState.STA);
+        worker.Start();
+
+        TrackPopupMenuEx(
+            menu,
+            TPM_RIGHTALIGN | TPM_BOTTOMALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_WORKAREA,
+            point.X,
+            point.Y,
+            hwnd,
+            IntPtr.Zero);
+
+        worker.Join(4000);
+
+        DestroyMenu(menu);
+        ReleaseMenuBitmaps();
+        SetCursorPos(original.X, original.Y);
+
+        lines.Add($"截图：{(captured ? path : "失败（菜单未被抓到）")}");
+
+        return lines;
+    }
+
+    /// <summary>
+    /// 抓整屏。
+    /// 不能用 System.Drawing：本工程没有引用 System.Drawing.Common，
+    /// 直接用 GDI 的 BitBlt 把屏幕拷到 DIB，再转成 WPF 位图存 PNG。
+    /// </summary>
+    private static bool CaptureScreen(string path)
+    {
+        var screenDc = IntPtr.Zero;
+        var memoryDc = IntPtr.Zero;
+        var dib = IntPtr.Zero;
+        var previous = IntPtr.Zero;
+
+        try
+        {
+            var width = GetSystemMetrics(SM_CXSCREEN);
+            var height = GetSystemMetrics(SM_CYSCREEN);
+            if (width <= 0 || height <= 0)
+            {
+                return false;
+            }
+
+            screenDc = GetDC(IntPtr.Zero);
+            memoryDc = CreateCompatibleDC(screenDc);
+            if (screenDc == IntPtr.Zero || memoryDc == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            // biHeight 取负：DIB 内存按自上而下排列，和 WPF 的像素顺序一致
+            var info = new BITMAPINFO
+            {
+                bmiHeader = new BITMAPINFOHEADER
+                {
+                    biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
+                    biWidth = width,
+                    biHeight = -height,
+                    biPlanes = 1,
+                    biBitCount = 32,
+                    biCompression = 0
+                }
+            };
+
+            dib = CreateDIBSection(memoryDc, ref info, 0, out var bits, IntPtr.Zero, 0);
+            if (dib == IntPtr.Zero || bits == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            previous = SelectObject(memoryDc, dib);
+            BitBlt(memoryDc, 0, 0, width, height, screenDc, 0, 0, SRCCOPY);
+
+            var stride = width * 4;
+            var pixels = new byte[stride * height];
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+
+            // 屏幕像素的 alpha 位是垃圾值，统一刷成不透明，否则存出来是透明的
+            for (var i = 3; i < pixels.Length; i += 4)
+            {
+                pixels[i] = 255;
+            }
+
+            var bitmap = BitmapSource.Create(
+                width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+            using var stream = System.IO.File.Create(path);
+            encoder.Save(stream);
+
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            if (previous != IntPtr.Zero)
+            {
+                SelectObject(memoryDc, previous);
+            }
+
+            if (dib != IntPtr.Zero)
+            {
+                DeleteObject(dib);
+            }
+
+            if (memoryDc != IntPtr.Zero)
+            {
+                DeleteDC(memoryDc);
+            }
+
+            if (screenDc != IntPtr.Zero)
+            {
+                ReleaseDC(IntPtr.Zero, screenDc);
+            }
+        }
+    }
+
+    private static void PressEscape()
+    {
+        keybd_event(VK_ESCAPE, 0, 0, UIntPtr.Zero);
+        keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
+
+    /// <summary>读回菜单里所有非分隔项的文字。</summary>
+    private static IReadOnlyList<string> ReadMenuItemTexts(IntPtr menu)
+    {
+        var texts = new List<string>();
+        var count = GetMenuItemCount(menu);
+
+        for (var i = 0; i < count; i++)
+        {
+            var buffer = Marshal.AllocHGlobal(512 * sizeof(char));
+
+            try
+            {
+                var info = new MENUITEMINFO
+                {
+                    cbSize = Marshal.SizeOf<MENUITEMINFO>(),
+                    fMask = MIIM_STRING | MIIM_FTYPE,
+                    dwTypeData = buffer,
+                    cch = 512
+                };
+
+                if (!GetMenuItemInfo(menu, (uint)i, true, ref info))
+                {
+                    continue;
+                }
+
+                // 分隔线的 fType 带 MF_SEPARATOR 位，没有文字，跳过
+                const int MF_SEPARATOR_TYPE = 0x0800;
+                if ((info.fType & MF_SEPARATOR_TYPE) != 0)
+                {
+                    continue;
+                }
+
+                texts.Add(Marshal.PtrToStringUni(buffer) ?? string.Empty);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        return texts;
+    }
+
+    /// <summary>系统菜单字体名，用来确认菜单走的是现代主题而不是经典字体。</summary>
+    private static string GetSystemMenuFontName()
+    {
+        try
+        {
+            var info = new NONCLIENTMETRICS
+            {
+                cbSize = Marshal.SizeOf<NONCLIENTMETRICS>()
+            };
+
+            if (!SystemParametersInfo(SPI_GETNONCLIENTMETRICS, info.cbSize, ref info, 0))
+            {
+                return "读取失败";
+            }
+
+            return string.IsNullOrWhiteSpace(info.lfMenuFont.lfFaceName)
+                ? "空"
+                : info.lfMenuFont.lfFaceName;
+        }
+        catch (Exception)
+        {
+            return "读取失败";
+        }
+    }
+
+    /// <summary>进程是否加载了 comctl32 v6（现代控件主题）。</summary>
+    private static bool IsCommonControlsV6()
+    {
+        try
+        {
+            // v6 的菜单主题由 uxtheme 提供，IsThemeActive 为真说明已启用主题
+            return IsThemeActive();
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -406,7 +698,11 @@ public sealed class TrayService : IDisposable
         try
         {
             var dpi = GetDpiForWindowSafe(_source.Handle);
-            var size = Math.Max(IconSize, (int)Math.Round(IconSize * dpi));
+
+            // 取系统小图标度量：菜单的图标列就是按这个尺寸留的。
+            // 硬编码 16 在高 DPI 下会比预留的位置小一圈，看着就不像系统画的。
+            var systemMetric = Math.Max(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+            var size = Math.Max(systemMetric, (int)Math.Round(IconSize * dpi));
 
             // 图标颜色跟随菜单文字色
             var brush = new SolidColorBrush(IsDark()
@@ -722,6 +1018,49 @@ public sealed class TrayService : IDisposable
         public BITMAPINFOHEADER bmiHeader;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct LOGFONT
+    {
+        public int lfHeight;
+        public int lfWidth;
+        public int lfEscapement;
+        public int lfOrientation;
+        public int lfWeight;
+        public byte lfItalic;
+        public byte lfUnderline;
+        public byte lfStrikeOut;
+        public byte lfCharSet;
+        public byte lfOutPrecision;
+        public byte lfClipPrecision;
+        public byte lfQuality;
+        public byte lfPitchAndFamily;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string lfFaceName;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NONCLIENTMETRICS
+    {
+        public int cbSize;
+        public int iBorderWidth;
+        public int iScrollWidth;
+        public int iScrollHeight;
+        public int iCaptionWidth;
+        public int iCaptionHeight;
+        public LOGFONT lfCaptionFont;
+        public int iSmCaptionWidth;
+        public int iSmCaptionHeight;
+        public LOGFONT lfSmCaptionFont;
+        public int iMenuWidth;
+        public int iMenuHeight;
+        public LOGFONT lfMenuFont;
+        public LOGFONT lfStatusFont;
+        public LOGFONT lfMessageFont;
+    }
+
+    private const int SPI_GETNONCLIENTMETRICS = 0x0029;
+
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern bool Shell_NotifyIcon(int message, ref NOTIFYICONDATA data);
 
@@ -778,4 +1117,37 @@ public sealed class TrayService : IDisposable
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr obj);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMenuItemInfo(IntPtr menu, uint item, bool byPosition, ref MENUITEMINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool SystemParametersInfo(int action, int param, ref NONCLIENTMETRICS metrics, int winIni);
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern bool IsThemeActive();
+
+    private const int SRCCOPY = 0x00CC0020;
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(IntPtr dc);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool BitBlt(IntPtr dest, int x, int y, int width, int height,
+        IntPtr source, int sourceX, int sourceY, int rop);
 }

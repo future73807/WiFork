@@ -199,6 +199,9 @@ public partial class App : Application
         // 新增规则弹窗另外是一级界面，也截一张
         await RenderRuleDialogAsync(dir);
 
+        // 系统托盘菜单只能抓屏幕：真弹一次，抓屏，再关掉
+        WriteTrayMenuShot(dir);
+
         IsQuitting = true;
         Shutdown();
     }
@@ -346,6 +349,45 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// 真实弹出托盘菜单并抓屏。
+    /// 系统菜单画在桌面上，不经过 WPF 渲染，只能抓屏幕才看得到真实外观。
+    /// </summary>
+    private void WriteTrayMenuShot(string dir)
+    {
+        var tray = MainWindowRef?.TrayRef;
+        if (tray is null)
+        {
+            TryLog("托盘菜单抓屏失败：托盘服务未初始化");
+            return;
+        }
+
+        // 抓屏必须在主窗口隐藏后进行，否则窗口会盖住菜单背景
+        var wasVisible = MainWindowRef!.IsVisible;
+        if (wasVisible)
+        {
+            MainWindowRef.Hide();
+        }
+
+        try
+        {
+            var lines = new List<string>();
+            lines.AddRange(tray.CaptureMenuOnScreen(Path.Combine(dir, "tray-menu-screen.png"), active: false));
+            File.WriteAllLines(Path.Combine(dir, "tray-menu-screen.txt"), lines);
+        }
+        catch (Exception ex)
+        {
+            TryLog($"托盘菜单抓屏失败：{ex.GetType().Name} {ex.Message}");
+        }
+        finally
+        {
+            if (wasVisible)
+            {
+                MainWindowRef.Show();
+            }
+        }
+    }
+
     /// <summary>把窗口内容渲染成 PNG（不依赖屏幕，压缩包环境也能出图）。</summary>
     private static void SaveWindow(Window window, int width, int height, string path)
     {
@@ -385,7 +427,7 @@ public partial class App : Application
 
         var lines = new List<string>
         {
-            "托盘右键菜单：Win32 原生 TrackPopupMenuEx，项用 MF_OWNERDRAW 自绘 16px 图标",
+            "托盘右键菜单：Win32 原生 TrackPopupMenuEx，系统绘制外观，项图标走 MIIM_BITMAP",
             string.Empty,
             "[分流已关闭]"
         };
@@ -398,8 +440,7 @@ public partial class App : Application
         lines.Add("--- 原生菜单构造自检 ---");
         lines.AddRange(tray.CheckNativeMenu(false));
 
-        // 菜单图标导出成 PNG：托盘菜单由系统绘制、截不到图，
-        // 这里至少把图标画出来，便于核对外观是否与系统图标一致。
+        // 菜单图标导出成 PNG，便于单独核对外观
         try
         {
             tray.ExportMenuIcons(Path.Combine(dir, "tray-icons.png"));
