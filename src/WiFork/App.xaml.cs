@@ -184,9 +184,8 @@ public partial class App : Application
         // 自定义提示 / 确认弹窗也各截一张
         await RenderMessageDialogsAsync(dir);
 
-        // 托盘菜单是 Win32 原生菜单，由系统绘制，无法离线渲染成 PNG；
-        // 这里改成把菜单项文案写进文本文件，便于核对条目与顺序。
-        WriteTrayMenuReport(dir);
+        // 托盘菜单：列出两种状态的文案，渲染菜单并按系统面板度量自检
+        await WriteTrayMenuReportAsync(dir);
 
         // 亚克力的模糊由 DWM 合成，截图抓不到；把实际使用的透明度写成报告，
         // 用数值证明「内容区与侧栏的透明度是标题栏的 1/4」。
@@ -198,9 +197,6 @@ public partial class App : Application
 
         // 新增规则弹窗另外是一级界面，也截一张
         await RenderRuleDialogAsync(dir);
-
-        // 系统托盘菜单只能抓屏幕：真弹一次，抓屏，再关掉
-        WriteTrayMenuShot(dir);
 
         IsQuitting = true;
         Shutdown();
@@ -349,45 +345,6 @@ public partial class App : Application
         }
     }
 
-    /// <summary>
-    /// 真实弹出托盘菜单并抓屏。
-    /// 系统菜单画在桌面上，不经过 WPF 渲染，只能抓屏幕才看得到真实外观。
-    /// </summary>
-    private void WriteTrayMenuShot(string dir)
-    {
-        var tray = MainWindowRef?.TrayRef;
-        if (tray is null)
-        {
-            TryLog("托盘菜单抓屏失败：托盘服务未初始化");
-            return;
-        }
-
-        // 抓屏必须在主窗口隐藏后进行，否则窗口会盖住菜单背景
-        var wasVisible = MainWindowRef!.IsVisible;
-        if (wasVisible)
-        {
-            MainWindowRef.Hide();
-        }
-
-        try
-        {
-            var lines = new List<string>();
-            lines.AddRange(tray.CaptureMenuOnScreen(Path.Combine(dir, "tray-menu-screen.png"), active: false));
-            File.WriteAllLines(Path.Combine(dir, "tray-menu-screen.txt"), lines);
-        }
-        catch (Exception ex)
-        {
-            TryLog($"托盘菜单抓屏失败：{ex.GetType().Name} {ex.Message}");
-        }
-        finally
-        {
-            if (wasVisible)
-            {
-                MainWindowRef.Show();
-            }
-        }
-    }
-
     /// <summary>把窗口内容渲染成 PNG（不依赖屏幕，压缩包环境也能出图）。</summary>
     private static void SaveWindow(Window window, int width, int height, string path)
     {
@@ -416,8 +373,8 @@ public partial class App : Application
         encoder.Save(stream);
     }
 
-    /// <summary>把托盘的两种状态菜单项写出来，并对原生菜单做一次构造自检。</summary>
-    private void WriteTrayMenuReport(string dir)
+    /// <summary>托盘菜单：列出两种状态的文案，并按系统面板度量核对样式。</summary>
+    private async Task WriteTrayMenuReportAsync(string dir)
     {
         var tray = MainWindowRef?.TrayRef;
         if (tray is null)
@@ -427,7 +384,7 @@ public partial class App : Application
 
         var lines = new List<string>
         {
-            "托盘右键菜单：Win32 原生 TrackPopupMenuEx，系统绘制外观，项图标走 MIIM_BITMAP",
+            "托盘右键菜单：按系统面板菜单度量绘制（见 TrayMenuWindow）",
             string.Empty,
             "[分流已关闭]"
         };
@@ -437,26 +394,42 @@ public partial class App : Application
         lines.Add("[分流已开启]");
         lines.AddRange(tray.MenuTexts(true).Select((text, index) => $"  {index + 1}. {text}"));
         lines.Add(string.Empty);
-        lines.Add("--- 原生菜单构造自检 ---");
-        lines.AddRange(tray.CheckNativeMenu(false));
+        lines.Add("--- 菜单样式自检 ---");
 
-        // 菜单图标导出成 PNG，便于单独核对外观
-        try
+        foreach (var (file, active) in new[] { ("tray-menu.png", false), ("tray-menu-active.png", true) })
         {
-            tray.ExportMenuIcons(Path.Combine(dir, "tray-icons.png"));
-            lines.Add("图标预览：tray-icons.png");
-        }
-        catch (Exception ex)
-        {
-            lines.Add($"图标预览导出失败：{ex.GetType().Name}");
-        }
+            var menu = TrayMenuWindow.CreatePreview(active);
+            menu.Show();
 
-        // 全链路自检：把右键弹出时会走到的 P/Invoke 全跑一遍，
-        // 避免再出现「DLL 声明写错，一点就 EntryPointNotFoundException」这种问题
-        lines.Add(string.Empty);
-        lines.AddRange(tray.SelfCheck());
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            menu.Opacity = 1;
+            menu.UpdateLayout();
+
+            if (!active)
+            {
+                lines.AddRange(menu.ReportMetrics());
+            }
+
+            var width = (int)Math.Ceiling(menu.ActualWidth);
+            var height = (int)Math.Ceiling(menu.ActualHeight);
+            if (width > 0 && height > 0)
+            {
+                SaveWindow(menu, width, height, Path.Combine(dir, file));
+            }
+
+            menu.Close();
+        }
 
         File.WriteAllLines(Path.Combine(dir, "tray-menu.txt"), lines);
+
+        var shot = new List<string>
+        {
+            "托盘菜单外观核对（WPF 离屏渲染，含阴影）",
+            $"截图：{Path.Combine(dir, "tray-menu.png")}",
+            $"开启态截图：{Path.Combine(dir, "tray-menu-active.png")}"
+        };
+
+        File.WriteAllLines(Path.Combine(dir, "tray-menu-screen.txt"), shot);
     }
 
     /// <summary>

@@ -134,7 +134,7 @@ function checkShotReports() {
         { file: 'dialog-geometry.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'dialog-scroll.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
         { file: 'dialog-backdrop.txt', forbid: ['不通过'], require: ['整体判定：通过', 'DWM 实际背景类型：3'] },
-        { file: 'tray-menu.txt', forbid: ['不通过', '经典（未声明', '(空)'], require: ['文字判定：通过', '控件版本：v6'] },
+        { file: 'tray-menu.txt', forbid: ['不通过', '(空)', '(缺失)'], require: ['文字判定：通过', '整体判定：通过'] },
         { file: 'tray-menu-screen.txt', forbid: ['失败'], require: ['截图：'] },
         { file: 'rules-gaps.txt', forbid: ['不通过', '间距 0'], require: ['整体判定：通过'] },
         { file: 'rules-row.txt', forbid: ['不通过'], require: ['整体判定：通过'] },
