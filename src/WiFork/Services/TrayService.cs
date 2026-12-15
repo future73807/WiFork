@@ -37,11 +37,14 @@ public sealed class TrayService : IDisposable
     private readonly Action _emergency;
     private readonly Action _quit;
     private readonly Func<bool, string> _iconPath;
+    private readonly Action<string> _log;
 
     private NOTIFYICONDATA _data;
     private bool _active;
     private bool _adminOk = true;
     private TrayMenuWindow? _menu;
+    private WinUiMenuHost? _menuHost;
+    private bool _winUiReported;
 
     public TrayService(
         Window owner,
@@ -50,7 +53,8 @@ public sealed class TrayService : IDisposable
         Action start,
         Action stop,
         Action emergency,
-        Action quit)
+        Action quit,
+        Action<string>? log = null)
     {
         _iconPath = trayPngPath;
         _showWindow = showWindow;
@@ -58,6 +62,7 @@ public sealed class TrayService : IDisposable
         _stop = stop;
         _emergency = emergency;
         _quit = quit;
+        _log = log ?? (_ => { });
 
         var helper = new WindowInteropHelper(owner);
         _source = HwndSource.FromHwnd(helper.Handle)
@@ -148,8 +153,12 @@ public sealed class TrayService : IDisposable
         return IntPtr.Zero;
     }
 
-    /// <summary>弹出自绘菜单；再次右键时先关掉旧菜单。</summary>
-    private void OpenMenu()
+    /// <summary>
+    /// 弹出右键菜单。
+    /// 优先用 WinUI 3 的 MenuFlyout（系统面板就是这套控件）；
+    /// Windows App SDK 不可用时退回 WPF 版菜单，保证右键始终有反应。
+    /// </summary>
+    private async void OpenMenu()
     {
         if (_menu is { IsVisible: true })
         {
@@ -157,14 +166,64 @@ public sealed class TrayService : IDisposable
             return;
         }
 
+        if (_menuHost is null && !WinUiMenuHost.IsInitialized)
+        {
+            _menuHost = WinUiMenuHost.TryCreate(out var error);
+
+            // 只报一次，避免每次右键都刷日志
+            if (_menuHost is null && !_winUiReported)
+            {
+                _winUiReported = true;
+                _log?.Invoke($"WinUI 菜单不可用，改用内置菜单：{error}");
+            }
+        }
+
+        if (_menuHost is not null)
+        {
+            GetCursorPos(out var cursor);
+            var command = await WinUiTrayMenu.ShowAsync(_menuHost, _active, _adminOk, cursor.X, cursor.Y);
+            Dispatch(command);
+            return;
+        }
+
         _menu = new TrayMenuWindow(_active, _adminOk, _showWindow, _start, _stop, _emergency, _quit);
         _menu.Show();
+    }
+
+    /// <summary>命令分派：WinUI 菜单与 WPF 菜单共用。</summary>
+    private void Dispatch(TrayMenuCommand command)
+    {
+        switch (command)
+        {
+            case TrayMenuCommand.ShowWindow:
+                _showWindow();
+                break;
+            case TrayMenuCommand.Toggle:
+                if (_active)
+                {
+                    _stop();
+                }
+                else
+                {
+                    _start();
+                }
+                break;
+            case TrayMenuCommand.Emergency:
+                _emergency();
+                break;
+            case TrayMenuCommand.Quit:
+                _quit();
+                break;
+        }
     }
 
     public void Dispose()
     {
         _menu?.Close();
         _menu = null;
+
+        _menuHost?.Dispose();
+        _menuHost = null;
 
         if (_data.hIcon != IntPtr.Zero)
         {
@@ -177,6 +236,13 @@ public sealed class TrayService : IDisposable
     }
 
     // ===== Win32 =====
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
@@ -248,6 +314,9 @@ public sealed class TrayService : IDisposable
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr obj);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT point);
 
     // ===== 位图 → HICON =====
 

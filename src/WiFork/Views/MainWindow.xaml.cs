@@ -64,7 +64,8 @@ public partial class MainWindow : UiFluentWindow
                 () => RunSafe(() => HomeView.StartAsync()),
                 () => RunSafe(() => HomeView.StopAsync()),
                 () => RunSafe(() => HomeView.EmergencyAsync()),
-                QuitApp);
+                QuitApp,
+                message => _services.Store.AppendLog(message));
 
             _services.AttachTray(tray);
             _tray = tray;

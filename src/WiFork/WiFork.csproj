@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -20,10 +21,25 @@
     <!-- 符号内嵌，发布目录里不再多出一个 pdb -->
     <DebugType>embedded</DebugType>
     <DebugSymbols>false</DebugSymbols>
+
+    <!-- 托盘菜单用 WinUI 3 的 MenuFlyout（系统控件），需要 Windows App SDK。
+         自包含：目标机不用预装 Windows App Runtime。
+         必须给 RID，WindowsAppSDKSelfContained 只认具体架构。 -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- 本机没有 Visual Studio，WinAppSDK 的 Appx 打包任务与 PRI 生成都无法运行；
+         本工程没有 WinUI XAML 文件（菜单在代码里构造），这几步一律跳过。 -->
+    <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
+    <EnableDefaultWindowsAppSdkPRIResourceItems>false</EnableDefaultWindowsAppSdkPRIResourceItems>
+    <EnableCoreMrtTooling>false</EnableCoreMrtTooling>
+    <!-- 单文件发布由 tools/Bootstrapper 负责，不用 SDK 的单文件通道 -->
+    <WindowsAppSDKSingleFileVerifyConfiguration>false</WindowsAppSDKSingleFileVerifyConfiguration>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.0.3" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.250205002" />
   </ItemGroup>
 
   <!-- 桥脚本与图标全部内嵌进 exe：发布产物只有一个 WiFork.exe。

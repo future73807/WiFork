@@ -14,6 +14,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const APP_DIR = path.join(ROOT, 'src', 'WiFork');
+const BOOT_DIR = path.join(ROOT, 'src', 'WiFork.Boot');
 const VERIFY_DIR = path.join(ROOT, 'src', 'WiFork.Verify');
 const ICON_DIR = path.join(ROOT, 'tools', 'IconGen');
 const DIFF_DIR = path.join(ROOT, 'tools', 'PixelDiff');
@@ -78,7 +79,7 @@ function shots() {
     fs.rmSync(shotDir, { recursive: true, force: true });
     fs.mkdirSync(shotDir, { recursive: true });
 
-    const exe = path.join(APP_DIR, 'bin', 'Release', 'net8.0-windows', 'WiFork.exe');
+    const exe = path.join(APP_DIR, 'bin', 'Release', 'net8.0-windows10.0.19041.0', 'win-x64', 'WiFork.exe');
     const result = spawnSync(exe, ['--shot', shotDir], { stdio: 'inherit' });
     if (result.status !== 0) {
         console.error('截图失败');
@@ -199,18 +200,36 @@ function publish() {
     // 清空旧产物，确保目录里只有新 exe
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
 
+    // 托盘菜单用 WinUI 3（Windows App SDK），它的 WinRT 激活要求原生库跟 exe 同目录，
+    // 所以先发布成普通目录（非单文件），再由引导器把整个目录压进 dist\WiFork.exe。
+    const stage = path.join(ROOT, 'logs', 'publish-app');
+    fs.rmSync(stage, { recursive: true, force: true });
+
     run([
         'publish',
         '-c', 'Release',
         '-r', 'win-x64',
         '--self-contained', 'true',
-        '-p:PublishSingleFile=true',
-        '-p:IncludeNativeLibrariesForSelfExtract=true',
+        '-p:PublishSingleFile=false',
         '-p:DebugType=None',
         '-p:DebugSymbols=false',
-        '-o', OUT_DIR,
+        '-o', stage,
         '--nologo'
     ], APP_DIR);
+
+    run(['build', '-c', 'Release', '--nologo'], BOOT_DIR);
+
+    const boot = path.join(BOOT_DIR, 'bin', 'Release', 'net48', 'WiFork.Boot.exe');
+
+    console.log(`> ${boot} --pack ${stage} dist\\WiFork.exe`);
+    const pack = spawnSync(boot, ['--pack', stage, path.join(OUT_DIR, 'WiFork.exe')], {
+        cwd: path.dirname(boot),
+        stdio: 'inherit'
+    });
+    if (pack.status !== 0) {
+        console.error(`失败：打包引导器（exit ${pack.status}）`);
+        process.exit(pack.status || 1);
+    }
 
     verifyPublish();
 }
@@ -233,7 +252,7 @@ function verifyPublish() {
     }
 
     // 桥与托盘图标必须已内嵌进程序集，否则运行时会缺资源
-    const assembly = path.join(APP_DIR, 'bin', 'Release', 'net8.0-windows', 'win-x64', 'WiFork.dll');
+    const assembly = path.join(APP_DIR, 'bin', 'Release', 'net8.0-windows10.0.19041.0', 'win-x64', 'WiFork.dll');
     const resourceNames = [
         'WiForkBridge.ps1',
         'tray-idle-20.png',
@@ -253,7 +272,7 @@ function verifyPublish() {
     }
 
     const size = (fs.statSync(exe).size / 1024 / 1024).toFixed(1);
-    console.log(`发布校验通过：${path.relative(ROOT, exe)}（${size} MB，单文件，资源已内嵌）`);
+    console.log(`发布校验通过：${path.relative(ROOT, exe)}（${size} MB，单个 exe，载荷内嵌）`);
 }
 
 const action = process.argv[2] || 'all';

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 安装引导器：dist\WiFork.exe 就是它。
+       首次运行把内嵌的应用包解压到 %LOCALAPPDATA%\WiFork\app 再启动，
+       之后每次直接启动那份解压好的程序。
+       目标 .NET Framework 4.8（Windows 10/11 自带），自身只有几十 KB。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>WiFork.Boot</RootNamespace>
+    <AssemblyName>WiFork.Boot</AssemblyName>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+</Project>

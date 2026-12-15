@@ -1,0 +1,117 @@
+// WinUiTrayMenu.cs - 托盘右键菜单（WinUI 3 MenuFlyout）
+//
+// 系统面板的右键菜单就是 WinUI 3 的 MenuFlyout，行高、图标位、圆角、
+// 悬停高亮、键盘导航全部来自 Windows App SDK，不再自己仿。
+// 这里只负责：挂锚点、填条目、定位到光标左上、把用户选中的项返回给调用方。
+
+using Microsoft.UI;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
+
+namespace WiFork.Services;
+
+/// <summary>菜单项标识，与 TrayService 的分派保持一致。</summary>
+public enum TrayMenuCommand
+{
+    None = 0,
+    ShowWindow = 1,
+    Toggle = 2,
+    Emergency = 3,
+    Quit = 4
+}
+
+/// <summary>用系统 WinUI 3 控件弹出的托盘菜单。</summary>
+public static class WinUiTrayMenu
+{
+    /// <summary>
+    /// 在光标位置弹出菜单，等用户选完后返回命令号。
+    /// 必须在 UI 线程调用；点菜单外或按 Esc 返回 None。
+    /// </summary>
+    public static async Task<TrayMenuCommand> ShowAsync(
+        WinUiMenuHost host,
+        bool active,
+        bool adminOk,
+        int screenX,
+        int screenY)
+    {
+        var source = new DesktopWindowXamlSource();
+
+        try
+        {
+            var windowId = Win32Interop.GetWindowIdFromWindow(host.AnchorWindow);
+            source.Initialize(windowId);
+            source.ShouldConstrainPopupsToWorkArea = true;
+
+            var anchor = new Border { Width = 1, Height = 1 };
+            var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            anchor.Loaded += (_, _) => loaded.TrySetResult(true);
+            source.Content = anchor;
+
+            host.MoveAnchor(screenX, screenY);
+
+            // Loaded 没到就 ShowAt，菜单会静默不打开（isOpen 一直是 False）
+            await loaded.Task;
+
+            var picked = new TaskCompletionSource<TrayMenuCommand>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var flyout = new MenuFlyout();
+            flyout.Closed += (_, _) => picked.TrySetResult(TrayMenuCommand.None);
+
+            AddItem(flyout, TrayMenuCommand.ShowWindow, "显示主界面", "\uE80F", true, picked);
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            AddItem(flyout, TrayMenuCommand.Toggle, active ? "关闭分流" : "开启分流",
+                active ? "\uE769" : "\uE768", adminOk, picked);
+            AddItem(flyout, TrayMenuCommand.Emergency, "急救重置", "\uE945", true, picked);
+            flyout.Items.Add(new MenuFlyoutSeparator());
+            AddItem(flyout, TrayMenuCommand.Quit, "退出", "\uE7E8", true, picked);
+
+            // 托盘图标在右下角：菜单贴在锚点上方向左展开
+            flyout.ShowAt(anchor, new FlyoutShowOptions
+            {
+                Position = new Windows.Foundation.Point(0, 0),
+                Placement = FlyoutPlacementMode.TopEdgeAlignedRight
+            });
+
+            var result = await picked.Task;
+
+            // Closed 与点击的先后顺序不固定，点击结果以 picked 的第一次结果为准
+            return result;
+        }
+        finally
+        {
+            try
+            {
+                source.Dispose();
+            }
+            catch (Exception)
+            {
+                // 释放失败不影响下次弹菜单
+            }
+        }
+    }
+
+    private static void AddItem(
+        MenuFlyout flyout,
+        TrayMenuCommand command,
+        string text,
+        string glyph,
+        bool enabled,
+        TaskCompletionSource<TrayMenuCommand> picked)
+    {
+        var item = new MenuFlyoutItem
+        {
+            Text = text,
+            Icon = new FontIcon
+            {
+                Glyph = glyph,
+                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")
+            },
+            IsEnabled = enabled
+        };
+
+        item.Click += (_, _) => picked.TrySetResult(command);
+        flyout.Items.Add(item);
+    }
+}

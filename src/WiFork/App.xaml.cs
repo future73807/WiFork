@@ -384,7 +384,7 @@ public partial class App : Application
 
         var lines = new List<string>
         {
-            "托盘右键菜单：按系统面板菜单度量绘制（见 TrayMenuWindow）",
+            "托盘右键菜单：WinUI 3 MenuFlyout（系统面板同款控件）；不可用时回退内置菜单",
             string.Empty,
             "[分流已关闭]"
         };
@@ -394,7 +394,7 @@ public partial class App : Application
         lines.Add("[分流已开启]");
         lines.AddRange(tray.MenuTexts(true).Select((text, index) => $"  {index + 1}. {text}"));
         lines.Add(string.Empty);
-        lines.Add("--- 菜单样式自检 ---");
+        lines.Add("--- 回退菜单样式自检（TrayMenuWindow）---");
 
         foreach (var (file, active) in new[] { ("tray-menu.png", false), ("tray-menu-active.png", true) })
         {
