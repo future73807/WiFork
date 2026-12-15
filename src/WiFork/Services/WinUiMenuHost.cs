@@ -61,9 +61,10 @@ public sealed class WinUiMenuHost : IDisposable
             var manager = WindowsXamlManager.InitializeForCurrentThread()
                           ?? throw new InvalidOperationException("WindowsXamlManager 初始化失败");
 
+            // 用系统内置的 static 窗口类：自己起名不注册会 CreateWindowEx 失败（错误 1407）
             var instance = CreateWindowEx(
                 WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                "WiForkWinUiAnchor",
+                "static",
                 "WiFork",
                 WS_POPUP,
                 0, 0, 1, 1,

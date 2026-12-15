@@ -1,7 +1,7 @@
 // WinUiTrayMenu.cs - 托盘右键菜单（WinUI 3 MenuFlyout）
 //
-// 系统面板的右键菜单就是 WinUI 3 的 MenuFlyout，行高、图标位、圆角、
-// 悬停高亮、键盘导航全部来自 Windows App SDK，不再自己仿。
+// 菜单项来自 WinUI 3 的 MenuFlyout（系统面板用的同一套控件）：
+// 图标位、行高、悬停高亮、键盘导航、点外部关闭都由 Windows App SDK 提供。
 // 这里只负责：挂锚点、填条目、定位到光标左上、把用户选中的项返回给调用方。
 
 using Microsoft.UI;
@@ -45,6 +45,7 @@ public static class WinUiTrayMenu
             source.ShouldConstrainPopupsToWorkArea = true;
 
             var anchor = new Border { Width = 1, Height = 1 };
+
             var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             anchor.Loaded += (_, _) => loaded.TrySetResult(true);
             source.Content = anchor;

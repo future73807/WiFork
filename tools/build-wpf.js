@@ -217,6 +217,8 @@ function publish() {
         '--nologo'
     ], APP_DIR);
 
+    generateWinUiResourcesPri(stage);
+
     run(['build', '-c', 'Release', '--nologo'], BOOT_DIR);
 
     const boot = path.join(BOOT_DIR, 'bin', 'Release', 'net48', 'WiFork.Boot.exe');
@@ -232,6 +234,59 @@ function publish() {
     }
 
     verifyPublish();
+}
+
+/// 生成 WinUI 的 resources.pri：
+/// Windows App SDK 的 WinUI 控件（托盘菜单）靠它找图标与主题资源，
+/// 正常构建由 VS 的 PRI 生成任务产出；本机没有 VS，这里直接调用
+/// Microsoft.Windows.SDK.BuildTools 里的 makepri.exe 把两个框架 PRI 合并出来。
+function generateWinUiResourcesPri(stage) {
+    const base = path.join(process.env.USERPROFILE || '', '.nuget', 'packages', 'microsoft.windows.sdk.buildtools');
+    if (!fs.existsSync(base)) {
+        console.error('发布校验失败：找不到 Microsoft.Windows.SDK.BuildTools 包（生成 resources.pri 需要它）');
+        process.exit(1);
+    }
+
+    let makepri = null;
+    for (const version of fs.readdirSync(base)) {
+        const bin = path.join(base, version, 'bin');
+        if (!fs.existsSync(bin)) { continue; }
+        for (const sdk of fs.readdirSync(bin)) {
+            const candidate = path.join(bin, sdk, 'x64', 'makepri.exe');
+            if (fs.existsSync(candidate)) { makepri = candidate; }
+        }
+    }
+
+    if (!makepri) {
+        console.error('发布校验失败：找不到 makepri.exe');
+        process.exit(1);
+    }
+
+    const work = path.join(ROOT, 'logs', 'pri-work');
+    fs.rmSync(work, { recursive: true, force: true });
+    fs.mkdirSync(work, { recursive: true });
+
+    for (const name of ['Microsoft.UI.pri', 'Microsoft.UI.Xaml.Controls.pri']) {
+        const from = path.join(stage, name);
+        if (fs.existsSync(from)) {
+            fs.copyFileSync(from, path.join(work, name));
+        }
+    }
+
+    const config = path.join(work, 'priconfig.xml');
+    const make = (args) => {
+        const result = spawnSync(makepri, args, { encoding: 'utf8' });
+        if (result.status !== 0) {
+            console.error(`makepri 失败：${args.join(' ')}\n${result.stdout || ''}${result.stderr || ''}`);
+            process.exit(1);
+        }
+    };
+
+    make(['createconfig', '/cf', config, '/dq', 'zh-CN', '/o']);
+    make(['new', '/pr', work, '/cf', config, '/of', path.join(work, 'resources.pri'), '/in', 'Microsoft.UI.Xaml', '/o']);
+
+    fs.copyFileSync(path.join(work, 'resources.pri'), path.join(stage, 'resources.pri'));
+    console.log('已生成 WinUI resources.pri');
 }
 
 function verifyPublish() {
