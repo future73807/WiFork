@@ -6,10 +6,6 @@
 
 界面使用 [WPF-UI](https://github.com/lepoco/wpfui)，即 Win11 那套 Fluent 2 设计语言在 WPF 上的实现。
 
-> 0.4.0 起从 Electron 重写为 WPF（.NET 8）。重写只为解决一个真问题：
-> 便携 exe 的体积与启动速度。现在单文件 exe 不依赖 Web 运行时，
-> 不需要 Node.js，也不需要预装 .NET。
-
 ## 一分钟上手
 
 1. 打开「规则与网卡」，点「新增规则」
