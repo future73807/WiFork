@@ -130,7 +130,7 @@ public partial class BackupsPage : UserControl
             Tag = item.File,
             Content = BuildIconText("IconRestore", "恢复", 14),
             VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Right
+            HorizontalAlignment = HorizontalAlignment.Center
         };
         restore.Click += OnRestore;
 
@@ -162,6 +162,7 @@ public partial class BackupsPage : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
     }
 
+    /// <summary>单元格：首列（文件名）左对齐，其余列居中对齐。</summary>
     private void AddCell(Grid grid, int column, string text)
     {
         var cell = new TextBlock
@@ -171,7 +172,9 @@ public partial class BackupsPage : UserControl
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(column == 0 ? 16 : 0, 0, 12, 0)
+            HorizontalAlignment = column == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center,
+            TextAlignment = column == 0 ? TextAlignment.Left : TextAlignment.Center,
+            Margin = column == 0 ? new Thickness(16, 0, 12, 0) : new Thickness(12, 0, 12, 0)
         };
 
         Grid.SetColumn(cell, column);

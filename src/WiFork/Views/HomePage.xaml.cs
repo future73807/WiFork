@@ -348,8 +348,8 @@ public partial class HomePage : UserControl
     }
 
     /// <summary>
-    /// 指标卡片排版检查：左边标签与数字、右边说明，说明在自己的列里换行，
-    /// 不能压在数字上，更不能横着顶出卡片边界。
+    /// 指标卡片排版检查：左栏标题与文字介绍（有逗号的按逗号换行），
+    /// 右栏数值，数值靠右并垂直居中。
     /// </summary>
     public IReadOnlyList<string> ReportMetricLayout()
     {
@@ -357,7 +357,7 @@ public partial class HomePage : UserControl
 
         var lines = new List<string>
         {
-            "指标卡片排版检查（左栏标签+数字 / 右栏说明，说明不得超出卡片）",
+            "指标卡片排版检查（左栏标题+介绍 / 右栏数值，数值靠右居中）",
             string.Empty
         };
 
@@ -385,33 +385,47 @@ public partial class HomePage : UserControl
             var valueRect = value.TransformToAncestor(this)
                 .TransformBounds(new Rect(0, 0, value.ActualWidth, value.ActualHeight));
 
-            // 说明必须整块落在卡片内（右边不出界，上下也不出界）
-            var insideOk = descRect.Right <= cardRect.Right - 8 + 0.5
+            // 介绍必须整块落在卡片内
+            var insideOk = descRect.Left >= cardRect.Left + 8 - 0.5
+                           && descRect.Right <= cardRect.Right - 8 + 0.5
                            && descRect.Top >= cardRect.Top - 0.5
                            && descRect.Bottom <= cardRect.Bottom + 0.5;
 
-            // 左右结构：说明的左缘必须在数字右缘之后，不能压在数字上
-            var rightColumnOk = descRect.Left >= valueRect.Right - 0.5;
+            // 介绍贴左栏内边距（卡片 padding 16）
+            var leftAlignedOk = Math.Abs(descRect.Left - (cardRect.Left + 16)) <= 2;
 
-            // 垂直居中：说明中心与卡片中心相差不超过 2px
-            var descCenter = (descRect.Top + descRect.Bottom) / 2;
+            // 左右结构：介绍在数值左边，数值在卡片右半边
+            var descOnLeftOk = descRect.Right <= valueRect.Left - 4 + 0.5;
+            var valueOnRightOk = valueRect.Left >= cardRect.Left + cardRect.Width / 2 - 0.5;
+            var valueInsideOk = valueRect.Right <= cardRect.Right - 8 + 0.5;
+
+            // 数值垂直居中：数值中心与卡片中心相差不超过 2px
+            var valueCenter = (valueRect.Top + valueRect.Bottom) / 2;
             var cardCenter = (cardRect.Top + cardRect.Bottom) / 2;
-            var centeredOk = Math.Abs(descCenter - cardCenter) <= 2;
+            var centeredOk = Math.Abs(valueCenter - cardCenter) <= 2;
 
-            allOk &= insideOk && rightColumnOk && centeredOk;
+            // 「实际写入系统的条目，一条规则可能展开成多条」必须按逗号换行成两行
+            var commaWrapOk = desc != MetricRoutesDesc
+                              || (desc.Text.Contains("，\n") && desc.ActualHeight >= 2 * 19 - 1);
+
+            var cardOk = insideOk && leftAlignedOk && descOnLeftOk && valueOnRightOk
+                         && valueInsideOk && centeredOk && commaWrapOk;
+            allOk &= cardOk;
 
             lines.Add($"  {name}");
             lines.Add($"      卡片 左={cardRect.Left:F0} 右={cardRect.Right:F0} 中心={cardCenter:F1}");
-            lines.Add($"      数字 右缘={valueRect.Right:F0}");
-            lines.Add($"      说明 左={descRect.Left:F0} 右={descRect.Right:F0} 中心={descCenter:F1}");
-            lines.Add($"      不出卡片={(insideOk ? "是" : "否")}  在右栏={(rightColumnOk ? "是" : "否")}  垂直居中={(centeredOk ? "是" : "否")}"
-                      + $"  判定={((insideOk && rightColumnOk && centeredOk) ? "通过" : "不通过")}");
+            lines.Add($"      介绍 左={descRect.Left:F0} 右={descRect.Right:F0} 高={descRect.Height:F0}");
+            lines.Add($"      数值 左={valueRect.Left:F0} 右={valueRect.Right:F0} 中心={valueCenter:F1}");
+            lines.Add($"      不出卡片={(insideOk ? "是" : "否")}  介绍贴左={(leftAlignedOk ? "是" : "否")}"
+                      + $"  介绍在左={(descOnLeftOk ? "是" : "否")}  数值靠右={(valueOnRightOk && valueInsideOk ? "是" : "否")}"
+                      + $"  数值居中={(centeredOk ? "是" : "否")}  按逗号换行={(commaWrapOk ? "是" : "否")}"
+                      + $"  判定={(cardOk ? "通过" : "不通过")}");
         }
 
         lines.Add(string.Empty);
         lines.Add($"整体判定：{(allOk ? "通过" : "不通过")}");
         lines.Add(string.Empty);
-        lines.Add("说明：说明文字超出卡片右缘就是「横着顶到隔壁卡片」，根因是没有换行。");
+        lines.Add("说明：介绍按逗号换行、数值占据右栏并垂直居中；数值跑回左栏或介绍超卡片都视为不合格。");
 
         return lines;
     }

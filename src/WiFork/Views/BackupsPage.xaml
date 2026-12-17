@@ -49,12 +49,17 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.ColumnSpan="5" BorderBrush="{StaticResource StrokeBrush}"
                                 BorderThickness="0,0,0,1" />
+                        <!-- 表头全部居中对齐 -->
                         <TextBlock Grid.Column="0" Text="文件" Style="{StaticResource TableHeaderTextStyle}"
-                                   Margin="16,0,0,0" />
-                        <TextBlock Grid.Column="1" Text="触发" Style="{StaticResource TableHeaderTextStyle}" />
-                        <TextBlock Grid.Column="2" Text="路由条数" Style="{StaticResource TableHeaderTextStyle}" />
-                        <TextBlock Grid.Column="3" Text="时间" Style="{StaticResource TableHeaderTextStyle}" />
-                        <TextBlock Grid.Column="4" Text="操作" Style="{StaticResource TableHeaderTextStyle}" />
+                                   HorizontalAlignment="Center" TextAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="触发" Style="{StaticResource TableHeaderTextStyle}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="路由条数" Style="{StaticResource TableHeaderTextStyle}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="时间" Style="{StaticResource TableHeaderTextStyle}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="操作" Style="{StaticResource TableHeaderTextStyle}"
+                                   HorizontalAlignment="Center" TextAlignment="Center" />
                     </Grid>
                     <ItemsControl x:Name="BackupsList" />
                 </StackPanel>

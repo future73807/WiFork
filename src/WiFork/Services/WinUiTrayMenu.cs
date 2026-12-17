@@ -70,17 +70,20 @@ public static class WinUiTrayMenu
             flyout.Closed += (_, _) => picked.TrySetResult(TrayMenuCommand.None);
 
             AddItem(flyout, TrayMenuCommand.ShowWindow, "显示主界面", "\uE80F", true, picked);
-            flyout.Items.Add(new MenuFlyoutSeparator());
+            AddSeparator(flyout);
             AddItem(flyout, TrayMenuCommand.Toggle, active ? "关闭分流" : "开启分流",
                 active ? "\uE769" : "\uE768", adminOk, picked);
             AddItem(flyout, TrayMenuCommand.Emergency, "急救重置", "\uE945", true, picked);
-            flyout.Items.Add(new MenuFlyoutSeparator());
+            AddSeparator(flyout);
             AddItem(flyout, TrayMenuCommand.Quit, "退出", "\uE7E8", true, picked);
 
-            // 弹出菜单的外框用系统菜单的圆角（OverlayCornerRadius = 8）
+            // 弹出菜单的外框用系统菜单的圆角（OverlayCornerRadius = 8），
+            // 并且不留外边距：系统菜单的行与分隔线直接顶到外框。
             var presenterStyle = new Microsoft.UI.Xaml.Style(typeof(MenuFlyoutPresenter));
             presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
                 MenuFlyoutPresenter.CornerRadiusProperty, new Microsoft.UI.Xaml.CornerRadius(8)));
+            presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
+                Control.PaddingProperty, new Microsoft.UI.Xaml.Thickness(0)));
             flyout.MenuFlyoutPresenterStyle = presenterStyle;
 
             // 托盘图标在右下角：菜单贴在锚点上方向左展开
@@ -124,10 +127,22 @@ public static class WinUiTrayMenu
                 Glyph = glyph,
                 FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")
             },
-            IsEnabled = enabled
+            IsEnabled = enabled,
+            // 系统菜单行高 35 DIP、左右内缩 14（图标左缘 16、文字起点 44，与系统面板一致）
+            Height = 35,
+            Padding = new Microsoft.UI.Xaml.Thickness(14, 0, 14, 0)
         };
 
         item.Click += (_, _) => picked.TrySetResult(command);
         flyout.Items.Add(item);
+    }
+
+    /// <summary>分隔线：系统菜单里分隔线占 1 DIP，上下不留空、左右顶满。</summary>
+    private static void AddSeparator(MenuFlyout flyout)
+    {
+        flyout.Items.Add(new MenuFlyoutSeparator
+        {
+            Padding = new Microsoft.UI.Xaml.Thickness(0)
+        });
     }
 }
