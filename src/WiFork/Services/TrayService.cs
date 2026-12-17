@@ -180,10 +180,26 @@ public sealed class TrayService : IDisposable
 
         if (_menuHost is not null)
         {
-            GetCursorPos(out var cursor);
-            var command = await WinUiTrayMenu.ShowAsync(_menuHost, _active, _adminOk, cursor.X, cursor.Y);
-            Dispatch(command);
-            return;
+            try
+            {
+                GetCursorPos(out var cursor);
+                var command = await WinUiTrayMenu.ShowAsync(_menuHost, _active, _adminOk, cursor.X, cursor.Y);
+                Dispatch(command);
+                return;
+            }
+            catch (Exception ex)
+            {
+                // WinUI 菜单自身出错时不能把异常抛到 Dispatcher 上（会弹「界面异常」），
+                // 记一次日志后改走内置菜单，保证右键始终有反应。
+                _menuHost.Dispose();
+                _menuHost = null;
+
+                if (!_winUiReported)
+                {
+                    _winUiReported = true;
+                    _log?.Invoke($"WinUI 菜单出错，改用内置菜单：{ex.Message}");
+                }
+            }
         }
 
         _menu = new TrayMenuWindow(_active, _adminOk, _showWindow, _start, _stop, _emergency, _quit);

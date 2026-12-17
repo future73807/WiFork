@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
-
 namespace WiFork.Services;
 
 /// <summary>菜单项标识，与 TrayService 的分派保持一致。</summary>
@@ -46,6 +45,16 @@ public static class WinUiTrayMenu
 
             var anchor = new Border { Width = 1, Height = 1 };
 
+            // 合并 WinUI 的 Fluent 主题资源：菜单的圆角、底色、分隔线内缩、
+            // 悬停高亮都在这个字典里。XamlControlsResources 在 WPF 宿主里构造会抛
+            // 「Cannot find a resource ... AcrylicBackgroundFillColorDefaultBrush」，
+            // 所以直接按 URI 合并同一个 themeresources.xaml。
+            // 依赖同目录下的 WiFork.pri（VS 的 PRI 工具链生成）。
+            anchor.Resources.MergedDictionaries.Add(new Microsoft.UI.Xaml.ResourceDictionary
+            {
+                Source = new Uri("ms-appx:///Microsoft.UI.Xaml/Themes/themeresources.xaml")
+            });
+
             var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             anchor.Loaded += (_, _) => loaded.TrySetResult(true);
             source.Content = anchor;
@@ -67,6 +76,12 @@ public static class WinUiTrayMenu
             AddItem(flyout, TrayMenuCommand.Emergency, "急救重置", "\uE945", true, picked);
             flyout.Items.Add(new MenuFlyoutSeparator());
             AddItem(flyout, TrayMenuCommand.Quit, "退出", "\uE7E8", true, picked);
+
+            // 弹出菜单的外框用系统菜单的圆角（OverlayCornerRadius = 8）
+            var presenterStyle = new Microsoft.UI.Xaml.Style(typeof(MenuFlyoutPresenter));
+            presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
+                MenuFlyoutPresenter.CornerRadiusProperty, new Microsoft.UI.Xaml.CornerRadius(8)));
+            flyout.MenuFlyoutPresenterStyle = presenterStyle;
 
             // 托盘图标在右下角：菜单贴在锚点上方向左展开
             flyout.ShowAt(anchor, new FlyoutShowOptions

@@ -205,6 +205,10 @@ function publish() {
     const stage = path.join(ROOT, 'logs', 'publish-app');
     fs.rmSync(stage, { recursive: true, force: true });
 
+    // WinUI 的托盘菜单需要标准 PRI 工具链生成的 WiFork.pri（Fluent 主题资源在里面），
+    // 这套 MSBuild 任务只随 Visual Studio（WinUI 应用程序开发生成工具工作负载）安装。
+    const appxTools = findVsAppxTools();
+
     run([
         'publish',
         '-c', 'Release',
@@ -213,11 +217,24 @@ function publish() {
         '-p:PublishSingleFile=false',
         '-p:DebugType=None',
         '-p:DebugSymbols=false',
+        '-p:AppxGeneratePriEnabled=true',
+        '-p:EnableCoreMrtTooling=true',
+        '-p:EnableDefaultWindowsAppSdkPRIResourceItems=true',
+        `-p:AppxMSBuildToolsPath=${appxTools}`,
         '-o', stage,
         '--nologo'
     ], APP_DIR);
 
-    generateWinUiResourcesPri(stage);
+    // 发布流程不会把项目 PRI 拷进发布目录，从构建输出里拿过来放进应用目录
+    const projectPri = path.join(
+        APP_DIR, 'bin', 'Release', 'net8.0-windows10.0.19041.0', 'win-x64', 'WiFork.pri');
+    if (!fs.existsSync(projectPri)) {
+        console.error('发布失败：VS 工具链没有生成 WiFork.pri（WinUI 菜单的主题资源将无法加载）');
+        process.exit(1);
+    }
+
+    fs.copyFileSync(projectPri, path.join(stage, 'WiFork.pri'));
+    console.log(`已附带 WinUI 资源索引：WiFork.pri（${(fs.statSync(projectPri).size / 1024).toFixed(0)} KB）`);
 
     run(['build', '-c', 'Release', '--nologo'], BOOT_DIR);
 
@@ -236,57 +253,50 @@ function publish() {
     verifyPublish();
 }
 
-/// 生成 WinUI 的 resources.pri：
-/// Windows App SDK 的 WinUI 控件（托盘菜单）靠它找图标与主题资源，
-/// 正常构建由 VS 的 PRI 生成任务产出；本机没有 VS，这里直接调用
-/// Microsoft.Windows.SDK.BuildTools 里的 makepri.exe 把两个框架 PRI 合并出来。
-function generateWinUiResourcesPri(stage) {
-    const base = path.join(process.env.USERPROFILE || '', '.nuget', 'packages', 'microsoft.windows.sdk.buildtools');
-    if (!fs.existsSync(base)) {
-        console.error('发布校验失败：找不到 Microsoft.Windows.SDK.BuildTools 包（生成 resources.pri 需要它）');
-        process.exit(1);
-    }
+/// 定位 Visual Studio 的 AppxPackage MSBuild 任务目录（生成项目 PRI 需要它）。
+/// 找不到就直接报错：没有这套任务生成的 WiFork.pri，WinUI 菜单加载不了 Fluent 主题资源。
+function findVsAppxTools() {
+    const candidates = [];
 
-    let makepri = null;
-    for (const version of fs.readdirSync(base)) {
-        const bin = path.join(base, version, 'bin');
-        if (!fs.existsSync(bin)) { continue; }
-        for (const sdk of fs.readdirSync(bin)) {
-            const candidate = path.join(bin, sdk, 'x64', 'makepri.exe');
-            if (fs.existsSync(candidate)) { makepri = candidate; }
+    const vswhere = path.join(
+        process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+        'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+
+    if (fs.existsSync(vswhere)) {
+        const result = spawnSync(vswhere, ['-all', '-products', '*', '-property', 'installationPath'], {
+            encoding: 'utf8'
+        });
+
+        if (result.status === 0) {
+            for (const line of (result.stdout || '').split(/\r?\n/)) {
+                if (line.trim()) {
+                    candidates.push(line.trim());
+                }
+            }
         }
     }
 
-    if (!makepri) {
-        console.error('发布校验失败：找不到 makepri.exe');
-        process.exit(1);
-    }
-
-    const work = path.join(ROOT, 'logs', 'pri-work');
-    fs.rmSync(work, { recursive: true, force: true });
-    fs.mkdirSync(work, { recursive: true });
-
-    for (const name of ['Microsoft.UI.pri', 'Microsoft.UI.Xaml.Controls.pri']) {
-        const from = path.join(stage, name);
-        if (fs.existsSync(from)) {
-            fs.copyFileSync(from, path.join(work, name));
+    for (const base of [process.env.ProgramFiles || 'C:\\Program Files',
+        process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)']) {
+        for (const year of ['2022', '2019']) {
+            const root = path.join(base, 'Microsoft Visual Studio', year);
+            if (!fs.existsSync(root)) { continue; }
+            for (const edition of fs.readdirSync(root)) {
+                candidates.push(path.join(root, edition));
+            }
         }
     }
 
-    const config = path.join(work, 'priconfig.xml');
-    const make = (args) => {
-        const result = spawnSync(makepri, args, { encoding: 'utf8' });
-        if (result.status !== 0) {
-            console.error(`makepri 失败：${args.join(' ')}\n${result.stdout || ''}${result.stderr || ''}`);
-            process.exit(1);
+    for (const install of candidates) {
+        const appx = path.join(install, 'MSBuild', 'Microsoft', 'VisualStudio', 'v17.0', 'AppxPackage');
+        if (fs.existsSync(path.join(appx, 'Microsoft.Build.Packaging.Pri.Tasks.dll'))) {
+            return appx + path.sep;
         }
-    };
+    }
 
-    make(['createconfig', '/cf', config, '/dq', 'zh-CN', '/o']);
-    make(['new', '/pr', work, '/cf', config, '/of', path.join(work, 'resources.pri'), '/in', 'Microsoft.UI.Xaml', '/o']);
-
-    fs.copyFileSync(path.join(work, 'resources.pri'), path.join(stage, 'resources.pri'));
-    console.log('已生成 WinUI resources.pri');
+    console.error('发布失败：找不到 Visual Studio 的 AppxPackage 工具（生成 WiFork.pri 需要）。');
+    console.error('请安装 Visual Studio 生成工具 2022 并勾选「WinUI 应用程序开发生成工具」工作负载。');
+    process.exit(1);
 }
 
 function verifyPublish() {
