@@ -198,7 +198,11 @@ function publish() {
     spawnSync('taskkill', ['/IM', 'WiFork.Verify.exe', '/F'], { stdio: 'ignore' });
 
     // 清空旧产物，确保目录里只有新 exe
-    fs.rmSync(OUT_DIR, { recursive: true, force: true });
+    // 目录本身可能被文件管理器等打开着，只清里面的文件，不删目录本身
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    for (const name of fs.readdirSync(OUT_DIR)) {
+        fs.rmSync(path.join(OUT_DIR, name), { recursive: true, force: true });
+    }
 
     // 托盘菜单用 WinUI 3（Windows App SDK），它的 WinRT 激活要求原生库跟 exe 同目录，
     // 所以先发布成普通目录（非单文件），再由引导器把整个目录压进 dist\WiFork.exe。

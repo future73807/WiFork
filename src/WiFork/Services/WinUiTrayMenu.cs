@@ -79,11 +79,19 @@ public static class WinUiTrayMenu
 
             // 弹出菜单的外框用系统菜单的圆角（OverlayCornerRadius = 8），
             // 并且不留外边距：系统菜单的行与分隔线直接顶到外框。
+            // 底色透明，由 DWM 的亚克力合成（见 ApplyPopupAcrylicAsync）；
+            // 外框不描边，与系统菜单一致。
             var presenterStyle = new Microsoft.UI.Xaml.Style(typeof(MenuFlyoutPresenter));
             presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
                 MenuFlyoutPresenter.CornerRadiusProperty, new Microsoft.UI.Xaml.CornerRadius(8)));
             presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
                 Control.PaddingProperty, new Microsoft.UI.Xaml.Thickness(0)));
+            presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
+                Control.BackgroundProperty,
+                new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0))));
+            presenterStyle.Setters.Add(new Microsoft.UI.Xaml.Setter(
+                Control.BorderBrushProperty,
+                new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0))));
             flyout.MenuFlyoutPresenterStyle = presenterStyle;
 
             // 托盘图标在右下角：菜单贴在锚点上方向左展开
@@ -92,6 +100,8 @@ public static class WinUiTrayMenu
                 Position = new Windows.Foundation.Point(0, 0),
                 Placement = FlyoutPlacementMode.TopEdgeAlignedRight
             });
+
+            _ = ApplyPopupAcrylicAsync(picked.Task);
 
             var result = await picked.Task;
 
@@ -137,12 +147,105 @@ public static class WinUiTrayMenu
         flyout.Items.Add(item);
     }
 
-    /// <summary>分隔线：系统菜单里分隔线占 1 DIP，上下不留空、左右顶满。</summary>
+    /// <summary>分隔线：系统菜单里分隔线占 1 DIP，上下不留空、左右顶满，颜色只比底色暗约 6%。</summary>
     private static void AddSeparator(MenuFlyout flyout)
     {
         flyout.Items.Add(new MenuFlyoutSeparator
         {
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x10, 0, 0, 0)),
             Padding = new Microsoft.UI.Xaml.Thickness(0)
         });
+    }
+
+    /// <summary>
+    /// 给弹出菜单的顶层窗口（PopupWindowSiteBridge）加亚克力模糊。
+    /// WPF 进程里的 XAML Island 用不了 SystemBackdrop，只能对弹出层窗口调
+    /// SetWindowCompositionAttribute（ACCENT_ENABLE_ACRYLICBLURBEHIND）：
+    /// 它把菜单背后按桌面亚克力模糊，再用浅色半透明（0xE0 F3F3F3）染一层，
+    /// 观感与系统面板菜单一致。弹出窗口刚建好时可能还没完成布局，
+    /// 所以菜单未关闭前持续重设几遍。
+    /// </summary>
+    private static async Task ApplyPopupAcrylicAsync(Task untilClosed)
+    {
+        var pid = (uint)Environment.ProcessId;
+        var policy = new ACCENT_POLICY
+        {
+            AccentState = 4,
+            AccentFlags = 0,
+            GradientColor = unchecked((int)0xE0F3F3F3)
+        };
+        var size = System.Runtime.InteropServices.Marshal.SizeOf<ACCENT_POLICY>();
+        var data = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+        System.Runtime.InteropServices.Marshal.StructureToPtr(policy, data, false);
+
+        try
+        {
+            while (!untilClosed.IsCompleted)
+            {
+                EnumWindows((hwnd, _) =>
+                {
+                    if (!IsWindowVisible(hwnd))
+                    {
+                        return true;
+                    }
+
+                    GetWindowThreadProcessId(hwnd, out var windowPid);
+                    if (windowPid != pid)
+                    {
+                        return true;
+                    }
+
+                    var name = new System.Text.StringBuilder(256);
+                    GetClassName(hwnd, name, name.Capacity);
+                    if (name.ToString().Contains("PopupWindowSiteBridge", StringComparison.Ordinal))
+                    {
+                        var attr = new WINCOMPATTRDATA { Attribute = 19, Data = data, SizeOfData = size };
+                        SetWindowCompositionAttribute(hwnd, ref attr);
+                    }
+
+                    return true;
+                }, IntPtr.Zero);
+
+                await Task.Delay(15);
+            }
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FreeHGlobal(data);
+        }
+    }
+
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr param);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc proc, IntPtr param);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WINCOMPATTRDATA data);
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct ACCENT_POLICY
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public int GradientColor;
+        public int AnimationId;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct WINCOMPATTRDATA
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
     }
 }

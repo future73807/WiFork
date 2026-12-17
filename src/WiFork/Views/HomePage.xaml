@@ -62,11 +62,11 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                                HorizontalAlignment="Right" Margin="12,0,0,0">
-                        <TextBlock x:Name="MetricRoutes" Text="0" FontSize="20" FontWeight="SemiBold"
+                                HorizontalAlignment="Right" Margin="12,0,14,0">
+                        <TextBlock x:Name="MetricRoutes" Text="0" FontSize="24" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="条" FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
-                                   Margin="4,0,0,2" VerticalAlignment="Bottom" />
+                        <TextBlock Text="条" FontSize="14" LineHeight="20" Foreground="{StaticResource TextTertiaryBrush}"
+                                   Margin="4,0,0,3" VerticalAlignment="Bottom" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -88,11 +88,11 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                                HorizontalAlignment="Right" Margin="12,0,0,0">
-                        <TextBlock x:Name="MetricRules" Text="0" FontSize="20" FontWeight="SemiBold"
+                                HorizontalAlignment="Right" Margin="12,0,14,0">
+                        <TextBlock x:Name="MetricRules" Text="0" FontSize="24" FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="条" FontSize="12" LineHeight="19" Foreground="{StaticResource TextTertiaryBrush}"
-                                   Margin="4,0,0,2" VerticalAlignment="Bottom" />
+                        <TextBlock Text="条" FontSize="14" LineHeight="20" Foreground="{StaticResource TextTertiaryBrush}"
+                                   Margin="4,0,0,3" VerticalAlignment="Bottom" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -113,10 +113,10 @@
                                    TextWrapping="Wrap" Margin="0,2,0,0" />
                     </StackPanel>
 
-                    <TextBlock x:Name="MetricAdapter" Grid.Column="1" Text="未指定" FontSize="14" FontWeight="SemiBold"
+                    <TextBlock x:Name="MetricAdapter" Grid.Column="1" Text="未指定" FontSize="18" FontWeight="SemiBold"
                                Foreground="{StaticResource TextPrimaryBrush}"
                                HorizontalAlignment="Right" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" MaxWidth="160" Margin="12,0,0,0" />
+                               TextTrimming="CharacterEllipsis" MaxWidth="160" Margin="12,0,14,0" />
                 </Grid>
             </Border>
         </UniformGrid>
